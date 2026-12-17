@@ -1,0 +1,78 @@
+import random
+import sys
+import time
+from dataclasses import dataclass
+from dotenv import load_dotenv
+from google import genai
+from google.genai import errors, types
+
+# Reads .env and puts the API key into the program's environment
+load_dotenv()
+
+BOT_MODEL = "gemini-3.5-flash"
+JUDGE_MODEL = "gemini-4-hydrogen"
+EMBED_MODEL = "gemini-embedding-2"
+
+MAX_RETRIES = 5                   
+RETRYABLE = {408, 429, 500, 502, 503, 504}     # HTTP Exceptions that warrant a retry
+
+# Creating an object that talks to Google - grabs API Key in the env 
+client = genai.Client(http_options=types.HttpOptions(timeout=60_000))
+
+# A python decorator that creates the boilerplate methods for data-storing classes
+@dataclass
+class LLMResult:
+    text: str
+    input_tokens: int
+    output_tokens: int
+    latency_s: float
+    raw: object
+
+def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low"):
+    config = types.GenerateContentConfig(
+        system_instruction=system,      # Sets the system prompt
+        tools=tools,        # Passes a list of callable tools the model is allowed to use
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),   # Disabling gives us more control over calls.
+        thinking_config=types.ThinkingConfig(thinking_level=thinking)
+    )
+
+    for attempt in range(MAX_RETRIES):
+        try:
+            start = time.perf_counter()
+            resp = client.models.generate_content(model=model, contents=contents, config=config)
+            latency = time.perf_counter() - start
+            break
+        except errors.APIError as e:
+            if e.code not in RETRYABLE or attempt == MAX_RETRIES - 1:
+                raise
+            wait = 2 ** attempt + random.random()  # exponential backoff: 1, 2, 4, 8 s, plus randomness
+            print(f"[llm] {e.code} error, retry {attempt + 1}/{MAX_RETRIES - 1} in {wait:.1f}s", file=sys.stderr)
+            time.sleep(wait)  # wait before trying again
+
+    usage = resp.usage_metadata
+
+    return LLMResult(
+        text=resp.text or "",  # None when the model requests a tool, so normalize to "" when resp.text is None
+        input_tokens=usage.prompt_token_count or 0,  # `or 0` guards against None
+        output_tokens=(usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0),  # visible + thinking tokens
+        latency_s=latency,
+        raw=resp,
+    )
+if __name__ == "__main__":
+    # Smoke test: does a basic call work, and are measurements filled in?
+    r = generate("Say hi in five words.")
+    print(f"{r.text!r} | in={r.input_tokens} out={r.output_tokens} | {r.latency_s:.2f}s")
+
+    # Statelessness demo: two separate calls share no memory
+    generate("My name is Saish.")
+    print("Separate call:", generate("What's my name?").text)
+
+    # Same question, but we resend the history ourselves
+    history = [
+        {"role": "user", "parts": [{"text": "My name is Saish."}]},
+        {"role": "model", "parts": [{"text": "Nice to meet you, Saish."}]},
+        {"role": "user", "parts": [{"text": "What's my name?"}]},
+    ]
+    print("With history:", generate(history).text)
+
+
