@@ -15,6 +15,7 @@ EMBED_MODEL = "gemini-embedding-2"
 
 MAX_RETRIES = 5                   
 RETRYABLE = {408, 429, 500, 502, 503, 504}     # HTTP Exceptions that warrant a retry
+MAX_SERVER_WAIT_S = 90   # server asks for longer than this = probably a daily quota
 
 # Creating an object that talks to Google - grabs API Key in the env 
 client = genai.Client(http_options=types.HttpOptions(timeout=60_000))
@@ -27,6 +28,15 @@ class LLMResult:
     output_tokens: int
     latency_s: float
     raw: object
+
+def server_retry_delay(e) -> float | None:
+    try:
+        for d in e.details["error"]["details"]:             
+            if d.get("@type", "").endswith("RetryInfo"):    
+                return float(d["retryDelay"].rstrip("s"))    # time as a double
+    except (KeyError, TypeError, AttributeError, ValueError):
+        pass                                                 
+    return None
 
 def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low"):
     config = types.GenerateContentConfig(
@@ -45,7 +55,10 @@ def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low")
         except errors.APIError as e:
             if e.code not in RETRYABLE or attempt == MAX_RETRIES - 1:
                 raise
-            wait = 2 ** attempt + random.random()  # exponential backoff: 1, 2, 4, 8 s, plus randomness
+            server_wait = server_retry_delay(e)             
+            if server_wait and server_wait > MAX_SERVER_WAIT_S:
+                raise                                       
+            wait = max(2 ** attempt, server_wait or 0) + random.random()  
             print(f"[llm] {e.code} error, retry {attempt + 1}/{MAX_RETRIES - 1} in {wait:.1f}s", file=sys.stderr)
             time.sleep(wait)  # wait before trying again
 

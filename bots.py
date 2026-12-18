@@ -151,7 +151,7 @@ If the data cannot answer the question, do NOT substitute a different column: ca
 with sql='' and confident=false, and say what data is missing.
 If the question is ambiguous, pick a reasonable interpretation and list it in assumptions."""
 
-EMPTY = {"ok": True, "columns": [], "rows": [], "truncated": False}   # result used when the agent declines
+EMPTY = {"ok": True, "columns": [], "rows": [], "truncated": False}   # agent decline result
 
 def save_trace(question: str, trace: list) -> None:
     """Write every step of one question to the traces table."""
@@ -177,14 +177,14 @@ def agent(question: str) -> dict:
         latency += r.latency_s
 
         content = r.raw.candidates[0].content if r.raw.candidates else None
-        if content is None or not content.parts:                         # empty or blocked reply: nudge
+        if content is None or not content.parts:                        
             trace.append((step, "empty", "", ""))
             contents.append(types.Content(role="user", parts=[types.Part(text="Continue. Finish with final_answer.")]))
             continue
-        contents.append(content)                                         # model turn AS-IS (keeps thought signatures)
+        contents.append(content)        # append AS-IS: keeps thought signatures                                        
 
         calls = [p.function_call for p in content.parts if p.function_call]
-        if not calls:                                                    # plain text instead of a tool: nudge
+        if not calls:                                                    
             trace.append((step, "text", "", r.text[:500]))
             contents.append(types.Content(role="user", parts=[types.Part(text="Use the tools. Finish by calling final_answer.")]))
             continue
@@ -199,10 +199,10 @@ def agent(question: str) -> dict:
             result = execute_tool(call.name, args)                       # never raises; errors come back as data
             trace.append((step, call.name, json.dumps(args), json.dumps(result)[:1000]))
             responses.append(types.Part(function_response=types.FunctionResponse(
-                id=call.id, name=call.name, response=result)))           # id links the response to its call
+                id=call.id, name=call.name, response=result)))           
         if final is not None:
             break
-        contents.append(types.Content(role="user", parts=responses))     # tool results become the next turn
+        contents.append(types.Content(role="user", parts=responses))     
 
     if final is None:                                                    # hit MAX_STEPS without finishing
         trace.append((MAX_STEPS, "step_limit", "", ""))
@@ -210,11 +210,11 @@ def agent(question: str) -> dict:
 
     save_trace(question, trace)
     sql = (final.get("sql") or "").strip()
-    return {                                  # same keys run_eval needs, plus agent-only extras
+    return {                                  
         "bot": "agent",
         "question": question,
         "sql": sql,
-        "result": run_sql(sql) if sql else EMPTY,   # re-run the final SQL so scoring matches the baseline
+        "result": run_sql(sql) if sql else EMPTY,   
         "answer": final.get("answer", ""),
         "assumptions": final.get("assumptions", []),
         "confident": final.get("confident", False),
