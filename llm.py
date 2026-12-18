@@ -9,7 +9,7 @@ from google.genai import errors, types
 # Reads .env and puts the API key into the program's environment
 load_dotenv()
 
-BOT_MODEL = "gemini-3.5-flash"
+BOT_MODEL = "gemini-3.5-flash-lite"
 JUDGE_MODEL = "gemini-4-hydrogen"
 EMBED_MODEL = "gemini-embedding-2"
 

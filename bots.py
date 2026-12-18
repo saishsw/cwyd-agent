@@ -1,5 +1,3 @@
-"""bots.py: the baseline bot (CWYD v1 style). The agent is added in Module 8."""
-
 import re                                   
 
 import duckdb
