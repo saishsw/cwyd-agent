@@ -135,6 +135,96 @@ DECLARATIONS = [
 ]
 TOOLS = [types.Tool(function_declarations=DECLARATIONS)]
 
+from datetime import datetime
+from pathlib import Path
+
+TRACES_DB = Path("data") / "traces.duckdb"   # step-by-step flight recorder (audit log) of everything the agent did while trying to answer a single question.
+MAX_STEPS = 8
+
+AGENT_SYSTEM = """You answer medical researchers' questions about a synthetic patient database (DuckDB).
+Use the tools step by step:
+1. list_tables / describe_table to learn the real column names. Never guess a column.
+2. search_docs for EVERY medical term (conditions, age, BMI, smoking) and follow the definitions exactly.
+3. run_sql to test your query. If it returns an error, read it and fix the query.
+4. final_answer with the answer, the exact SQL that produced it, every assumption, and confident.
+If the data cannot answer the question, do NOT substitute a different column: call final_answer
+with sql='' and confident=false, and say what data is missing.
+If the question is ambiguous, pick a reasonable interpretation and list it in assumptions."""
+
+EMPTY = {"ok": True, "columns": [], "rows": [], "truncated": False}   # result used when the agent declines
+
+def save_trace(question: str, trace: list) -> None:
+    """Write every step of one question to the traces table."""
+    con = duckdb.connect(str(TRACES_DB))
+    con.execute("""CREATE TABLE IF NOT EXISTS traces (
+        ts TIMESTAMP, question VARCHAR, step INTEGER, tool VARCHAR, args VARCHAR, result VARCHAR)""")
+    now = datetime.now()
+    for step, tool, args, result in trace:
+        con.execute("INSERT INTO traces VALUES (?,?,?,?,?,?)", [now, question, step, tool, args, result])
+    con.close()
+
+def agent(question: str) -> dict:
+    """Tool-calling loop: up to MAX_STEPS model turns, ending when the model calls final_answer."""
+    contents = [types.Content(role="user", parts=[types.Part(text=question)])]   # the history we manage
+    trace, final = [], None
+    tokens_in = tokens_out = 0
+    latency = 0.0
+
+    for step in range(1, MAX_STEPS + 1):
+        r = generate(contents, system=AGENT_SYSTEM, tools=TOOLS)         # resends the WHOLE history
+        tokens_in += r.input_tokens
+        tokens_out += r.output_tokens
+        latency += r.latency_s
+
+        content = r.raw.candidates[0].content if r.raw.candidates else None
+        if content is None or not content.parts:                         # empty or blocked reply: nudge
+            trace.append((step, "empty", "", ""))
+            contents.append(types.Content(role="user", parts=[types.Part(text="Continue. Finish with final_answer.")]))
+            continue
+        contents.append(content)                                         # model turn AS-IS (keeps thought signatures)
+
+        calls = [p.function_call for p in content.parts if p.function_call]
+        if not calls:                                                    # plain text instead of a tool: nudge
+            trace.append((step, "text", "", r.text[:500]))
+            contents.append(types.Content(role="user", parts=[types.Part(text="Use the tools. Finish by calling final_answer.")]))
+            continue
+
+        responses = []
+        for call in calls:                                               # the model may request several tools at once
+            args = dict(call.args or {})
+            if call.name == "final_answer":                              # stop condition
+                final = args
+                trace.append((step, "final_answer", json.dumps(args), ""))
+                break
+            result = execute_tool(call.name, args)                       # never raises; errors come back as data
+            trace.append((step, call.name, json.dumps(args), json.dumps(result)[:1000]))
+            responses.append(types.Part(function_response=types.FunctionResponse(
+                id=call.id, name=call.name, response=result)))           # id links the response to its call
+        if final is not None:
+            break
+        contents.append(types.Content(role="user", parts=responses))     # tool results become the next turn
+
+    if final is None:                                                    # hit MAX_STEPS without finishing
+        trace.append((MAX_STEPS, "step_limit", "", ""))
+        final = {"answer": "Stopped: step limit reached.", "sql": "", "assumptions": [], "confident": False}
+
+    save_trace(question, trace)
+    sql = (final.get("sql") or "").strip()
+    return {                                  # same keys run_eval needs, plus agent-only extras
+        "bot": "agent",
+        "question": question,
+        "sql": sql,
+        "result": run_sql(sql) if sql else EMPTY,   # re-run the final SQL so scoring matches the baseline
+        "answer": final.get("answer", ""),
+        "assumptions": final.get("assumptions", []),
+        "confident": final.get("confident", False),
+        "declined": sql == "",
+        "steps": len({t[0] for t in trace}),
+        "input_tokens": tokens_in,
+        "output_tokens": tokens_out,
+        "latency_s": latency,
+    }
+
 
 if __name__ == "__main__":
     for q in [

@@ -66,7 +66,7 @@ Model: `gemini-3.5-flash-lite`, thinking=low. Data: Synthea Nov 2021, 1,163 pati
 - **Scorer marked a correct answer wrong (A6):** gold SQL had an extra column. Gold SQL returns minimal columns; extra bot columns are allowed.
 - **Assumed income was absent:** it's in `observations` (code 63586-2). Check the data before declaring something unanswerable.
 - **Gold SQL drafted with LLM help:** risk of correlated errors. Mitigated by verifying against the data and naive alternatives.
-
+- **Age Conflict:** Agent's first run exposed a conflict in definitions.md (current_date vs. snapshot date); clarified before the full eval.
 ## What changed from CWYD and why
 | CWYD | cwyd-agent |
 |---|---|

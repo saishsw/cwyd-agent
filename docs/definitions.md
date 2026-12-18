@@ -16,7 +16,7 @@ Do NOT use `DESCRIPTION LIKE '%diabetes%'`: it also matches Prediabetes (1577700
 Age = full years from `patients.BIRTHDATE` to `current_date`. "Over N" means `BIRTHDATE <= current_date - INTERVAL N YEAR`.
 Age questions count living patients only (`DEATHDATE IS NULL`) unless the question says otherwise.
 "Elderly" has no fixed definition here: assume 65+ and state that assumption.
-The data snapshot ends 2021-11-19.
+The data snapshot ends 2021-11-19, but compute ages as of current_date unless the question asks otherwise.
 
 ## BMI and obesity (body mass index)
 Rows in `observations` with `DESCRIPTION = 'Body Mass Index'` (CODE '39156-5').
