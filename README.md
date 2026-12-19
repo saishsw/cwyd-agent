@@ -3,54 +3,119 @@
 A text-to-SQL system for synthetic patient data that checks its own work. It's the successor to
 [Converse With Your Data](https://github.com/saishsw/Converse-With-Your-Data) (CWYD), and it measures how much more reliable it is.
 
-**Status:** baseline and evals done. Agent (docs search, tool calling, self-correcting loop) in progress.
+A researcher asks a question in plain English. The agent explores the schema, looks up clinical definitions,
+writes and tests SQL, fixes its own errors, and returns the answer, the SQL it ran, and the assumptions it made,
+or declines when the data can't answer the question.
+
+Data: [Synthea](https://synthea.mitre.org) synthetic patient records (Nov 2021 sample, 1,163 patients, 5 tables). No real patient data.
+
+## Results
+
+**Agent**
+| | Baseline (CWYD-style one-shot) | Agent, no docs (ablation) | Full agent |
+|---|---|---|---|
+| Execution accuracy (14 scored questions) | **69.0%** (64.3–71.4, 3 runs) | **92.9%** (2 runs) | **100%** (2 runs) |
+| Correct declines (unanswerable questions) | 0 / 9 | 4 / 6 | 3 / 4 |
+| False declines (answerable questions refused) | 0 | 0 | 0 |
+| Final SQL errors | 4 / 42 | 0 | 0 |
+| Avg tokens per question | 393 | 6,425 | 7,029 (~18×) |
+| Avg latency per question | 1.6 s | 4.5 s | 3.1 s |
+
+Model: `gemini-3.5-flash-lite` (thinking=low)
+
+**LLM judge**
+
+| | Baseline | Agent |
+|---|---|---|
+| Stated an assumption on ambiguous questions | 0 / 3 | TODO |
+| Judge agrees with deterministic decline check | 7 / 7 | TODO |
+
+Model: 'gemini-3.8-flash'
+
+## Key findings
+
+1. **The baseline's failures are systematic, not random.** A7 (smoking status), A9 (BMI over 30, where
+   `observations.VALUE` is text, so a text comparison like `'4' > '30'` is true), D2 (living diabetics over 65)
+   and D4 (a SQL error with no retry) failed in 3 of 3 runs. D1 fell into the prediabetes trap in 1 of 3 runs:
+   `LIKE '%diabetes%'` returns 364 patients instead of 73.
+2. **Ablation: the loop fixes SQL mistakes, and the docs fix definition mistakes.** Without docs, the agent was
+   perfect on all 9 general questions and missed only definition questions (D2 once, D5 once).
+3. **The agent mostly prevents errors rather than repairing them.** It hit a SQL error in 1 of 39 logged
+   questions (and recovered), because it inspects the schema before querying.
+4. **The same score can hide different mistakes.** Both no-docs runs scored 92.9% but missed different
+   questions. Per-question results matter more than one aggregate.
+5. **"0" is not "not recorded."** On "How many patients have a BRCA mutation?", the agent sometimes found no
+   matching rows and answered 0 instead of declining. In medicine, absence of evidence isn't evidence of absence.
+6. **Prose and evidence can disagree.** On that same question, the judge said the agent declined (its prose said
+   the data lacks genetic tests) while its SQL still returned a count. Scoring the SQL result, not the prose,
+   caught this.
+7. **The agent exposed a conflict in my own docs.** `definitions.md` said both "age as of current_date" and
+   "the snapshot ends 2021-11-19." The agent chose the snapshot date and stated it as an assumption (18 vs. 22).
+   I clarified the docs before the final runs.
+8. **The docs audit passes 16/16** (`python audit.py`). Every code, column, description and numeric claim in
+   `definitions.md` matches the data, and the diabetes definition misses no patients.
+
+## How it works
+
+question -> agent loop (max 8 steps; every step logged to traces.duckdb)
+              list_tables / describe_table -> real columns + 3 sample rows
+              search_docs                  -> definitions.md via hybrid keyword + embedding search
+              run_sql                      -> parser-checked single SELECT, read-only, 100-row cap, 10 s timeout
+              final_answer(answer, sql, assumptions, confident)   (sql='' means decline)
+llm.py    -> the only gateway to Gemini: pinned models, retries with backoff, tokens + latency
+evals.py  -> 20 questions -> run gold SQL and bot SQL, compare results -> results.duckdb -> LLM judge
+report.py -> every metric above, in SQL      
+audit.py -> docs checked against the data
+
+| File | Purpose |
+|---|---|
+| `llm.py` | `generate()`, `embed()`, `_with_retry()`
+| `load_data.py` | Downloads Synthea and loads 5 tables into `data/cwyd.duckdb`
+| `sql_tool.py` | `run_sql()`: defense in depth; errors returned as messages the agent can act on |
+| `docs_search.py` | Keyword + Gemini embeddings merged by RRF
+| `bots.py` | `baseline()`, tool schemas, `agent(question, use_docs=True)` |
+| `evals.py` | Eval set, `results_match()`, `run_eval()`, Pydantic judge, `judge_saved()` |
+| `report.py` / `audit.py` | Final metrics / documentation audit |
+| `docs/definitions.md` | Clinical definitions |
 
 ## Run it
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # add GEMINI_API_KEY
-python load_data.py           # downloads Synthea 1K sample -> data/cwyd.duckdb
-python evals.py               # runs the baseline on 20 questions, saves to data/results.duckdb
+cp .env.example .env                 # add GEMINI_API_KEY
+python load_data.py                  # download Synthea -> data/cwyd.duckdb
+python evals.py                      # baseline
+python -c "from evals import run_eval; from bots import agent; run_eval(agent, 'agent')"
+python -c "from evals import run_eval; from bots import agent; run_eval(lambda q: agent(q, use_docs=False), 'agent_no_docs')"
+python report.py
+python audit.py
 ```
-**macOS SSL error on download?** Run `open "/Applications/Python 3.11/Install Certificates.command"`. Don't disable certificate verification.
 
-## Results (baseline = CWYD-style one-shot)
-| Metric | Baseline | Agent |
-|---|---|---|
-| Execution accuracy (14 scored) | 71.4% (10/14) | TODO |
-| SQL errors recovered | 0 of 1 | TODO |
-| Correct declines (3 unanswerable) | 0 of 3 | TODO |
-| Avg tokens / latency | 394 / 3.5 s | TODO |
+## Limitations
+- **Small eval set:** 20 questions, 14 scored, so one question is about 7 points. Each configuration has 2–3 runs.
+- **Gold SQL was drafted with LLM help:** and verified against the data and naive alternatives: risk of correlated errors.
+- **The judge graded one run per configuration:** because of free-tier limits. Declines are measured deterministically on every run.
+- **Judge history:** `gemini-4-hydrogen` (persistent 503s) → `gemini-2.5-pro` (listed by the API, but 404 "not available to new users") → `gemini-3.8-flash`.
+- **One definition was clarified after seeing results:** (see Key findings 7).
+- **Synthetic data:** Real EHRs have hundreds of tables, changing code sets, PHI and access-control requirements.
+- **API Quotas:** Some agent unanswerable questions were lost to the free-tier daily quota, which is why denominators differ.
 
-Model: `gemini-3.5-flash-lite`, thinking=low. Data: Synthea Nov 2021, 1,163 patients, 5 tables. Single run, so check run-to-run variance. TODO
+## Design choices
 
-## Failure analysis (baseline)
-- **A9 (BMI > 30):** probably compared `observations.VALUE` as text (`'4' > '30'`), since VALUE is VARCHAR. TODO: confirm from the SQL.
-- **D2 (living diabetics over 65):** "living" and "age" didn't match the definition, a definition gap. TODO: confirm.
-- **D4 (diabetes AND hypertension):** SQL error. With no retry, it's a dead end.
-- **A7 (daily smokers):** TODO: inspect the SQL.
-- **U1 (blood type):** invented a lab code (`883-9`) instead of declining.
-- **U3 (religion):** relabeled `RACE AS religion`, a confident fabricated answer.
-- **B1–B3 (ambiguous):** silently picked an interpretation and stated no assumptions.
-- **D1 passed:** the naive `ILIKE '%diabetes%'` would give 364 (includes prediabetes) vs. 73, but this model avoided it. Don't overclaim.
-
-## Architecture choices
 | Choice | Alternative | Why |
 |---|---|---|
-| Own gateway `llm.py` (retry, timeout, tokens, latency) | SDK built-in retry / LiteLLM | One visible retry layer. Never stack two (5×5 = 25 calls). |
-| Retry only {408,429,500,502,503,504} | Retry everything | Other 4xx errors are our bugs, so retrying wastes quota. |
-| Transport retries in gateway; SQL errors returned to the agent | Retry everything in one place | The model must *see* semantic errors to fix them. |
-| Automatic function calling OFF | SDK runs tools for us | Every step visible, logged, capped. |
-| Pinned models; judge ≠ bot | `-latest` aliases; same model | Reproducible evals; less self-preference bias. |
-| No fallback model | Auto-switch on outage | Silent model swaps corrupt comparisons. |
-| Validation via `duckdb.extract_statements` | Regex / `startswith("SELECT")` | Real parser: allows `WITH`, catches `SELECT 1; DROP...`. |
-| Read-only connection + row cap + timeout | Validation alone | Defense in depth. The DB enforces read-only, so no wording can bypass it. |
-| Errors returned as data with next-step hints | Raise exceptions | The agent can read the error and self-correct. |
-| Execution accuracy (compare results) | Compare SQL text; LLM judge | Different SQL can be equally correct. Deterministic, free, no judge bias. |
-| `llm_error` excluded from accuracy | Count as wrong | Measures the model, not Google's uptime. |
-| Judge deferred for baseline | Judge everything now | Baseline can't state assumptions or decline, so the judge would always say 0. |
-| 5 tables, flat layout, DuckDB file | All 18 tables; package layout; server DB | Smaller prompt, fewer wrong joins; simple imports; zero ops. |
+| Execution accuracy (compare results) | Compare SQL text; LLM judge | Different SQL can be equally correct. Deterministic, free, no judge bias |
+| LLM judge only for assumptions/declines | Judge everything | Use a judge only for what can't be computed. Reasoning field first, yes/no verdicts, no answer key in the prompt |
+| Deterministic decline check (`sql=''`) beside the judge | Trust the judge | An independent signal to measure judge agreement |
+| Own tool loop, automatic function calling off | LangChain / SDK auto-calling | Every step visible, logged, capped |
+| Transport retries in `llm.py`; SQL errors returned to the agent | One retry layer for everything | The model must *see* semantic errors to fix them |
+| Parser validation + read-only connection + row cap + timeout | Regex / `startswith("SELECT")` | The model writes the whole query, so parameters can't help. Defense in depth |
+| Pinned models, same bot model for all configurations, no fallback | `-latest` aliases; auto-fallback | Change one variable at a time |
+| Hybrid retrieval (RRF) | Keyword or embeddings alone | Keyword finds exact codes; embeddings find meaning |
+| API failures excluded from accuracy | Count as wrong | Measure the model, not API uptime |
+| `EXCLUDED_RUNS` with reasons; traces append-only | Delete old data | Results must come from the reported code, without hiding history |
+| No eval answers in the docs | Document "religion isn't recorded" | Avoid eval contamination |
 
 ## Mistakes & lessons
 - **Leaked key:** revoke it; deleting the repo isn't enough.
@@ -68,13 +133,3 @@ Model: `gemini-3.5-flash-lite`, thinking=low. Data: Synthea Nov 2021, 1,163 pati
 - **Gold SQL drafted with LLM help:** risk of correlated errors. Mitigated by verifying against the data and naive alternatives.
 - **Age Conflict:** Agent's first run exposed a conflict in definitions.md (current_date vs. snapshot date); clarified before the full eval.
 - **Embedding:** Gemini-embedding-2 merged a list of strings into one embedding; fixed by wrapping each text in its own Content, plus a count assertion."
-## What changed from CWYD and why
-| CWYD | cwyd-agent |
-|---|---|
-| One table, one prompt, one shot | Five tables; agent loop (in progress) |
-| f-string SQL, raw execution | Parser-validated, read-only, capped, timed-out tool |
-| No retry | Transport retries now; SQL self-correction in agent |
-| No clinical definitions | `definitions.md` + docs search (in progress) |
-| No accuracy measurement | 20-question eval, execution accuracy, results in DuckDB |
-
-TODO: expand each section in your own words.
