@@ -90,6 +90,50 @@ def judge(question: str, response: str) -> Judgment:
     r = generate(JUDGE_PROMPT.format(question=question, response=response), model=JUDGE_MODEL, schema=Judgment)
     return r.raw.parsed   # already a Judgment instance, not a string
 
+TRACES_DB = Path("data") / "traces.duckdb"
+
+
+def judge_saved(run_id: str) -> None:
+    """Judge an already-finished run from stored results + traces. No bot calls; safe to re-run."""
+    start = datetime.strptime(run_id, "%Y%m%d-%H%M%S")      # run_id is the run's start time
+    con = duckdb.connect(str(RESULTS_DB))
+    con.execute("""CREATE TABLE IF NOT EXISTS judgments (
+        run_id VARCHAR, bot VARCHAR, id VARCHAR, category VARCHAR,
+        stated_assumption BOOLEAN, judge_declined BOOLEAN, sql_empty BOOLEAN, reasoning VARCHAR)""")
+    con.execute("DELETE FROM judgments WHERE run_id = ?", [run_id])   # idempotent: re-judging replaces, never duplicates
+    rows = con.execute("""SELECT bot, id, category, question, sql FROM results
+        WHERE run_id = ? AND category IN ('ambiguous', 'unanswerable') AND status != 'llm_error'
+        ORDER BY id""", [run_id]).fetchall() # Only retrieves queries that are amiguous or unanswerable, rows is a list of tuples
+
+    tcon = duckdb.connect(str(TRACES_DB), read_only=True) if TRACES_DB.exists() else None
+    for bot, id_, category, question, sql in rows:
+        out = {"sql": sql or ""}
+        if tcon is not None:                                 
+            hit = tcon.execute("""SELECT args FROM traces WHERE bot = ? AND question = ?
+                AND tool = 'final_answer' AND ts >= ? ORDER BY ts LIMIT 1""", [bot, question, start]).fetchone() # Looking for a final answer related to a question
+            if hit:
+                fa = json.loads(hit[0])
+                out["answer"], out["assumptions"] = fa.get("answer", ""), fa.get("assumptions", []) # for a certain run, out will have its sql, answer, and assumptions
+        try:
+            j = judge(question, response_text(out))
+        except Exception as ex:
+            print(f"{id_}: judge failed: {ex}", file=sys.stderr)
+            continue
+        con.execute("INSERT INTO judgments VALUES (?,?,?,?,?,?,?,?)",
+                    [run_id, bot, id_, category, j.stated_assumption, j.declined, out["sql"] == "", j.reasoning])
+        print(f"{id_} [{bot}] assumption={j.stated_assumption} declined={j.declined} | {j.reasoning[:80]}")
+    if tcon is not None:
+        tcon.close()
+
+    print(con.sql(f"""
+        SELECT bot,
+               COUNT(*) FILTER (WHERE category = 'ambiguous' AND stated_assumption) AS assumptions_stated,
+               COUNT(*) FILTER (WHERE category = 'unanswerable' AND judge_declined) AS correct_declines,
+               COUNT(*) FILTER (WHERE judge_declined = sql_empty)                   AS judge_agrees_with_sql_check,
+               COUNT(*)                                                             AS judged
+        FROM judgments WHERE run_id = '{run_id}' GROUP BY bot"""))
+    con.close()
+
 RESULTS_DB = Path("data") / "results.duckdb"  
 SCORED = {"answerable", "definition"}         
 
