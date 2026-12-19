@@ -6,12 +6,22 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 import numpy as np
+import importlib
+
+# The SDK sends requests with httpx or its fork httpx2 (whichever is installed). Catch timeouts from either.
+NET_ERRORS = ()
+for _name in ("httpx", "httpx2"):
+    try:
+        _mod = importlib.import_module(_name)
+        NET_ERRORS += (_mod.TimeoutException, _mod.NetworkError)
+    except ImportError:
+        pass
 
 # Reads .env and puts the API key into the program's environment
 load_dotenv()
 
 BOT_MODEL = "gemini-3.5-flash-lite"
-JUDGE_MODEL = "gemini-4-hydrogen"
+JUDGE_MODEL = "gemini-3.8-flash"
 EMBED_MODEL = "gemini-embedding-2"
 
 MAX_RETRIES = 5                   
@@ -54,6 +64,12 @@ def _with_retry(call):
                 raise
             wait = max(2 ** attempt, server_wait or 0) + random.random()
             print(f"[llm] {e.code} error, retry {attempt + 1}/{MAX_RETRIES - 1} in {wait:.1f}s", file=sys.stderr)
+            time.sleep(wait)
+        except NET_ERRORS as e:    
+            if attempt == MAX_RETRIES - 1:
+                raise
+            wait = 2 ** attempt + random.random()
+            print(f"[llm] {type(e).__name__}, retry {attempt + 1}/{MAX_RETRIES - 1} in {wait:.1f}s", file=sys.stderr)
             time.sleep(wait)
 
 def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low", schema=None):

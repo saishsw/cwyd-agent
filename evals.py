@@ -167,7 +167,7 @@ def run_eval(bot_fn, bot_name: str) -> str:     # bot_fn is a parameter where yo
         try:
             out = bot_fn(e["question"])
         except Exception as ex:                  
-            print(f"{e['id']}: LLM call failed: {ex}", file=sys.stderr)
+            print(f"{e['id']}: LLM call failed: {str(ex)[:150]}", file=sys.stderr)
             con.execute("INSERT INTO results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         [run_id, bot_name, e["id"], e["category"], e["question"],
                          "llm_error", None, str(ex)[:500], None, None, None, None, None])
@@ -200,6 +200,7 @@ def run_eval(bot_fn, bot_name: str) -> str:     # bot_fn is a parameter where yo
                ROUND(AVG(latency_s), 1)                               AS avg_latency_s
         FROM results WHERE run_id = '{run_id}' GROUP BY bot"""))
     con.close()
+    judge_saved(run_id)
     return run_id
 
 
