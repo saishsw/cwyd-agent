@@ -140,38 +140,49 @@ from pathlib import Path
 
 TRACES_DB = Path("data") / "traces.duckdb"   # step-by-step flight recorder (audit log) of everything the agent did while trying to answer a single question.
 MAX_STEPS = 8
+DOCS_STEP = "2. search_docs for EVERY medical term (conditions, age, BMI, smoking) and follow the definitions exactly.\n"
 
-AGENT_SYSTEM = """You answer medical researchers' questions about a synthetic patient database (DuckDB).
+AGENT_SYSTEM = f"""You answer medical researchers' questions about a synthetic patient database (DuckDB).
 Use the tools step by step:
 1. list_tables / describe_table to learn the real column names. Never guess a column.
-2. search_docs for EVERY medical term (conditions, age, BMI, smoking) and follow the definitions exactly.
-3. run_sql to test your query. If it returns an error, read it and fix the query.
+{DOCS_STEP}3. run_sql to test your query. If it returns an error, read it and fix the query.
 4. final_answer with the answer, the exact SQL that produced it, every assumption, and confident.
 If the data cannot answer the question, do NOT substitute a different column: call final_answer
 with sql='' and confident=false, and say what data is missing.
 If the question is ambiguous, pick a reasonable interpretation and list it in assumptions."""
 
+AGENT_SYSTEM_NO_DOCS = AGENT_SYSTEM.replace(DOCS_STEP, "") # For the abalation
+TOOLS_NO_DOCS = [types.Tool(function_declarations=[d for d in DECLARATIONS if d.name != "search_docs"])] # Tool config without search_docs
+
+
 EMPTY = {"ok": True, "columns": [], "rows": [], "truncated": False}   # agent decline result
 
-def save_trace(question: str, trace: list) -> None:
+def save_trace(question: str, trace: list, bot: str) -> None: # bot is agent or agent_no_docs
     """Write every step of one question to the traces table."""
     con = duckdb.connect(str(TRACES_DB))
     con.execute("""CREATE TABLE IF NOT EXISTS traces (
         ts TIMESTAMP, question VARCHAR, step INTEGER, tool VARCHAR, args VARCHAR, result VARCHAR)""")
+    con.execute("ALTER TABLE traces ADD COLUMN IF NOT EXISTS bot VARCHAR")   # older rows get NULL (= full agent)
     now = datetime.now()
     for step, tool, args, result in trace:
-        con.execute("INSERT INTO traces VALUES (?,?,?,?,?,?)", [now, question, step, tool, args, result])
+        con.execute("INSERT INTO traces (ts, question, step, tool, args, result, bot) VALUES (?,?,?,?,?,?,?)",
+                    [now, question, step, tool, args, result, bot])
     con.close()
 
-def agent(question: str) -> dict:
+def agent(question: str, use_docs: bool = True) -> dict: 
     """Tool-calling loop: up to MAX_STEPS model turns, ending when the model calls final_answer."""
+    system = AGENT_SYSTEM if use_docs else AGENT_SYSTEM_NO_DOCS
+    tools = TOOLS if use_docs else TOOLS_NO_DOCS
     contents = [types.Content(role="user", parts=[types.Part(text=question)])]   # the history we manage
     trace, final = [], None
     tokens_in = tokens_out = 0
     latency = 0.0
 
     for step in range(1, MAX_STEPS + 1):
-        r = generate(contents, system=AGENT_SYSTEM, tools=TOOLS)         # resends the WHOLE history
+        if step == MAX_STEPS:                               
+            contents.append(types.Content(role="user", parts=[types.Part(
+                text="This is your last step. Call final_answer now with your best answer and assumptions.")]))
+        r = generate(contents, system=system, tools=tools)         # resends the WHOLE history
         tokens_in += r.input_tokens
         tokens_out += r.output_tokens
         latency += r.latency_s
@@ -196,7 +207,10 @@ def agent(question: str) -> dict:
                 final = args
                 trace.append((step, "final_answer", json.dumps(args), ""))
                 break
-            result = execute_tool(call.name, args)                       # never raises; errors come back as data
+            if not use_docs and call.name == "search_docs":
+                result = {"error": "search_docs is not available."}
+            else:
+                result = execute_tool(call.name, args)                    
             trace.append((step, call.name, json.dumps(args), json.dumps(result)[:1000]))
             responses.append(types.Part(function_response=types.FunctionResponse(
                 id=call.id, name=call.name, response=result)))           
@@ -208,10 +222,10 @@ def agent(question: str) -> dict:
         trace.append((MAX_STEPS, "step_limit", "", ""))
         final = {"answer": "Stopped: step limit reached.", "sql": "", "assumptions": [], "confident": False}
 
-    save_trace(question, trace)
+    save_trace(question, trace, "agent" if use_docs else "agent_no_docs")
     sql = (final.get("sql") or "").strip()
     return {                                  
-        "bot": "agent",
+        "bot": "agent" if use_docs else "agent_no_docs",
         "question": question,
         "sql": sql,
         "result": run_sql(sql) if sql else EMPTY,   
