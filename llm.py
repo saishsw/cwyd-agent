@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
+import numpy as np
 
 # Reads .env and puts the API key into the program's environment
 load_dotenv()
@@ -38,6 +39,23 @@ def server_retry_delay(e) -> float | None:
         pass                                                 
     return None
 
+def _with_retry(call):
+    """Run call() with backoff on transient errors. Returns (result, latency_s)."""
+    for attempt in range(MAX_RETRIES):
+        try:
+            start = time.perf_counter()
+            result = call()                               # the actual API request
+            return result, time.perf_counter() - start    # returns the resp, latency
+        except errors.APIError as e:
+            if e.code not in RETRYABLE or attempt == MAX_RETRIES - 1:
+                raise
+            server_wait = server_retry_delay(e)
+            if server_wait and server_wait > MAX_SERVER_WAIT_S:
+                raise
+            wait = max(2 ** attempt, server_wait or 0) + random.random()
+            print(f"[llm] {e.code} error, retry {attempt + 1}/{MAX_RETRIES - 1} in {wait:.1f}s", file=sys.stderr)
+            time.sleep(wait)
+
 def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low"):
     config = types.GenerateContentConfig(
         system_instruction=system,      # Sets the system prompt
@@ -46,21 +64,7 @@ def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low")
         thinking_config=types.ThinkingConfig(thinking_level=thinking)
     )
 
-    for attempt in range(MAX_RETRIES):
-        try:
-            start = time.perf_counter()
-            resp = client.models.generate_content(model=model, contents=contents, config=config)
-            latency = time.perf_counter() - start
-            break
-        except errors.APIError as e:
-            if e.code not in RETRYABLE or attempt == MAX_RETRIES - 1:
-                raise
-            server_wait = server_retry_delay(e)             
-            if server_wait and server_wait > MAX_SERVER_WAIT_S:
-                raise                                       
-            wait = max(2 ** attempt, server_wait or 0) + random.random()  
-            print(f"[llm] {e.code} error, retry {attempt + 1}/{MAX_RETRIES - 1} in {wait:.1f}s", file=sys.stderr)
-            time.sleep(wait)  # wait before trying again
+    resp, latency = _with_retry(lambda: client.models.generate_content(model=model, contents=contents, config=config))
 
     usage = resp.usage_metadata
 
@@ -71,6 +75,17 @@ def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low")
         latency_s=latency,
         raw=resp,
     )
+
+def embed(texts: list[str], task_type: str) -> np.ndarray:
+    """Embed a list of texts -> array of shape (len(texts), dim).
+    task_type: 'RETRIEVAL_DOCUMENT' for chunks, 'RETRIEVAL_QUERY' for questions."""
+    contents = [types.Content(parts=[types.Part(text=t)]) for t in texts]   # one Content per text, or embedding-2 merges them
+    config = types.EmbedContentConfig(task_type=task_type)
+    resp, _ = _with_retry(lambda: client.models.embed_content(model=EMBED_MODEL, contents=contents, config=config))
+    if len(resp.embeddings) != len(texts):                                  # fail loudly, never silently
+        raise ValueError(f"Sent {len(texts)} texts, got {len(resp.embeddings)} embeddings")
+    return np.array([e.values for e in resp.embeddings], dtype=np.float32)
+
 if __name__ == "__main__":
     # Smoke test: does a basic call work, and are measurements filled in?
     r = generate("Say hi in five words.")

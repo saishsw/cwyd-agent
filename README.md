@@ -67,6 +67,7 @@ Model: `gemini-3.5-flash-lite`, thinking=low. Data: Synthea Nov 2021, 1,163 pati
 - **Assumed income was absent:** it's in `observations` (code 63586-2). Check the data before declaring something unanswerable.
 - **Gold SQL drafted with LLM help:** risk of correlated errors. Mitigated by verifying against the data and naive alternatives.
 - **Age Conflict:** Agent's first run exposed a conflict in definitions.md (current_date vs. snapshot date); clarified before the full eval.
+- **Embedding:** Gemini-embedding-2 merged a list of strings into one embedding; fixed by wrapping each text in its own Content, plus a count assertion."
 ## What changed from CWYD and why
 | CWYD | cwyd-agent |
 |---|---|
