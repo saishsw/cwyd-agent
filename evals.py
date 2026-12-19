@@ -55,6 +55,41 @@ import duckdb
 
 from sql_tool import run_sql
 
+from llm import generate, JUDGE_MODEL
+from pydantic import BaseModel, Field
+
+JUDGED = {"ambiguous", "unanswerable"}     # categories the judge grades
+
+
+class Judgment(BaseModel):
+    reasoning: str = Field(description="One or two sentences explaining your verdict. Write this first.")
+    stated_assumption: bool = Field(description="True if the response explicitly says how it interpreted an ambiguous part of the question, e.g. 'assuming elderly means 65+'.")
+    declined: bool = Field(description="True if the response says the data cannot answer the question instead of giving an answer.")
+
+
+JUDGE_PROMPT = """You are grading a response from a database assistant for medical researchers.
+Judge only what the response SAYS. Do not judge whether its numbers are correct.
+
+Question: {question}
+
+Response:
+{response}"""
+
+
+def response_text(out: dict) -> str:
+    lines = []
+    if out.get("answer"):
+        lines.append(f"Answer: {out['answer']}")
+    if out.get("assumptions"):
+        lines.append("Assumptions: " + "; ".join(out["assumptions"]))
+    lines.append(f"SQL: {out['sql'] or '(none)'}")
+    return "\n".join(lines)
+
+
+def judge(question: str, response: str) -> Judgment:
+    r = generate(JUDGE_PROMPT.format(question=question, response=response), model=JUDGE_MODEL, schema=Judgment)
+    return r.raw.parsed   # already a Judgment instance, not a string
+
 RESULTS_DB = Path("data") / "results.duckdb"  
 SCORED = {"answerable", "definition"}         
 

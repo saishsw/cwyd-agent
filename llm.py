@@ -56,12 +56,14 @@ def _with_retry(call):
             print(f"[llm] {e.code} error, retry {attempt + 1}/{MAX_RETRIES - 1} in {wait:.1f}s", file=sys.stderr)
             time.sleep(wait)
 
-def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low"):
+def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low", schema=None):
     config = types.GenerateContentConfig(
         system_instruction=system,      # Sets the system prompt
         tools=tools,        # Passes a list of callable tools the model is allowed to use
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),   # Disabling gives us more control over calls.
-        thinking_config=types.ThinkingConfig(thinking_level=thinking)
+        thinking_config=types.ThinkingConfig(thinking_level=thinking),
+        response_mime_type="application/json" if schema else None,   # force JSON output only when a schema is given
+        response_schema=schema,   
     )
 
     resp, latency = _with_retry(lambda: client.models.generate_content(model=model, contents=contents, config=config))
@@ -77,8 +79,7 @@ def generate(contents, model=BOT_MODEL, system=None, tools=None, thinking="low")
     )
 
 def embed(texts: list[str], task_type: str) -> np.ndarray:
-    """Embed a list of texts -> array of shape (len(texts), dim).
-    task_type: 'RETRIEVAL_DOCUMENT' for chunks, 'RETRIEVAL_QUERY' for questions."""
+    """Embed a list of texts -> array of shape (len(texts), dim)."""
     contents = [types.Content(parts=[types.Part(text=t)]) for t in texts]   # one Content per text, or embedding-2 merges them
     config = types.EmbedContentConfig(task_type=task_type)
     resp, _ = _with_retry(lambda: client.models.embed_content(model=EMBED_MODEL, contents=contents, config=config))
