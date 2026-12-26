@@ -1,8 +1,3 @@
-"""audit.py: check docs/definitions.md against the actual data. No API calls.
-
-Every check compares a claim in the docs with what the database says. Exit code 1 if any check fails,
-so this can run in CI and catch docs going stale when the data changes."""
-
 import re
 import sys
 from pathlib import Path
@@ -12,7 +7,7 @@ import duckdb
 DB_PATH = Path("data") / "cwyd.duckdb"
 DOC = Path("docs") / "definitions.md"
 
-results = []   # (passed: bool, check: str, detail: str)
+results = []
 
 
 def check(passed: bool, name: str, detail: str = "") -> None:
