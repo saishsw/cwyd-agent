@@ -6,7 +6,9 @@ TRACES_DB = Path("data") / "traces.duckdb"
 
 EXCLUDED_RUNS = {
     "20261218-150342": "agent on older code (keyword-only search, no final-step nudge)", #cwyd_v1 mimic run
+    
 }
+EVAL_SET_START = "20261226-000000"
 
 con = duckdb.connect(str(RESULTS_DB), read_only=True)
 con.execute(f"ATTACH '{TRACES_DB}' AS t (READ_ONLY)")      # query both files in one SQL statement
@@ -16,7 +18,7 @@ excluded = ", ".join(f"'{r}'" for r in EXCLUDED_RUNS) or "''"
 con.execute(f"""
     CREATE TEMP VIEW runs AS
     SELECT run_id, bot FROM results
-    WHERE run_id NOT IN ({excluded})
+    WHERE run_id NOT IN ({excluded}) AND run_id >= '{EVAL_SET_START}'
     GROUP BY run_id, bot
     HAVING COUNT(*) FILTER (WHERE status != 'llm_error') > 0""") # only runs with at least one question without an API error
 con.execute("""
