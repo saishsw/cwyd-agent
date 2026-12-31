@@ -1,0 +1,222 @@
+TA1 ✅ ok        'SELECT COUNT(*) FROM patients;'
+TA2 ❌ ok        "SELECT COUNT(*) FROM patients WHERE sex_at_birth = 'Female';"
+TA3 ✅ ok        "SELECT COUNT(*) FROM patients WHERE vital_status = 'Dead';"
+TA4 ✅ ok        'SELECT ROUND(AVG(age_at_index), 1) FROM patients;'
+TA5 ✅ ok        'SELECT COUNT(*) FROM patients WHERE age_at_index >= 70;'
+TA6 ✅ ok        'SELECT race, COUNT(*) AS count\nFROM patients\nGROUP BY race\nORDER BY co'
+TA7 ❌ ok        "SELECT COUNT(*) FROM patients WHERE ethnicity IN ('Hispanic', 'Latino'"
+TA8 ✅ ok        'SELECT COUNT(*) FROM diagnoses;'
+TA9 ✅ ok        'SELECT COUNT(*) FROM (SELECT case_id FROM diagnoses GROUP BY case_id H'
+TA10 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE progression_or_recurrence = 'recu"
+TA11 ❌ ok        'SELECT COUNT(DISTINCT case_id)\nFROM diagnoses\nWHERE progression_or_rec'
+TA12 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE primary_diagnosis = 'metastases';"
+TA13 ✅ ok        'SELECT primary_site\nFROM patients\nGROUP BY primary_site\nORDER BY COUNT'
+TA14 ✅ ok        'SELECT COUNT(*) FROM treatments;'
+TA15 ✅ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_type = 'Chemotherapy' "
+TA16 ✅ ok        "SELECT therapeutic_agents\nFROM treatments\nWHERE treatment_type = 'Chem"
+TA17 ✅ ok        'SELECT COUNT(DISTINCT therapeutic_agents) FROM treatments;'
+TA18 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM pathology_details WHERE margin_sta'
+TA19 ✅ ok        'SELECT COUNT(*) FROM pathology_details WHERE perineural_invasion_prese'
+TA20 ✅ ok        'SELECT ROUND(AVG(lymph_nodes_tested), 1) FROM pathology_details WHERE '
+TA21 ✅ ok        'SELECT MAX(lymph_nodes_positive) FROM pathology_details;'
+TA22 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM exposures WHERE pack_years_smoked '
+TA23 ✅ ok        'SELECT ROUND(AVG(pack_years_smoked), 1) FROM exposures WHERE pack_year'
+TA24 ✅ ok        "SELECT COUNT(*) FROM exposures WHERE alcohol_history = 'Yes';"
+TA25 ❌ ok        'SELECT COUNT(DISTINCT case_id)\nFROM exposures\nWHERE tobacco_smoking_st'
+TA26 ✅ ok        'SELECT timepoint_category, COUNT(*) AS count\nFROM follow_ups\nWHERE tim'
+TA27 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM molecular_tests WHERE gene_symbol '
+TA28 ✅ ok        "SELECT COUNT(*) FROM molecular_tests WHERE gene_symbol = 'EGFR';"
+TA29 ❌ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_intent_type = 'palliat"
+TA30 ✅ ok        'SELECT COUNT(*) FROM patients WHERE days_to_death <= 365;'
+TA31 ✅ ok        'SELECT MAX(days_to_death) FROM patients;'
+TA32 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM treatments WHERE treatment_type = '
+TA33 ✅ ok        'SELECT laterality, COUNT(*) AS count\nFROM diagnoses\nWHERE laterality I'
+TA34 ✅ ok        'SELECT cause_of_death, COUNT(*) AS count\nFROM patients\nWHERE cause_of_'
+TA35 ✅ ok        'SELECT COUNT(*) FROM follow_ups WHERE progression_or_recurrence IS NOT'
+TD1 ❌ ok        'SELECT COUNT(DISTINCT patients.case_id)\nFROM patients\nJOIN diagnoses O'
+TD2 ❌ ok        "SELECT COUNT(*) FROM patients WHERE primary_site = 'oral cavity';"
+TD3 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE tissue_or_organ_of'
+TD4 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM molecular_tests WHERE gene_symbol '
+TD5 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM molecular_tests WHERE test_result '
+TD6 ❌ ok        'SELECT COUNT(DISTINCT p.case_id)\nFROM patients p\nJOIN molecular_tests '
+TD7 ❌ ok        'SELECT COUNT(DISTINCT p.case_id)\nFROM patients p\nJOIN diagnoses d ON p'
+TD8 ❌ sql_error 'SELECT COUNT(DISTINCT d.case_id)\nFROM diagnoses d\nJOIN molecular_tests'
+TD9 ❌ ok        'SELECT MEDIAN(days_to_death) AS median_overall_survival\nFROM patients\n'
+TD10 ❌ ok        'SELECT \n    ROUND(COUNT(*) * 1.0 / (SELECT COUNT(*) FROM patients) * 1'
+TD11 ❌ ok        'SELECT \n    ROUND(\n        (COUNT(CASE WHEN days_to_death >= 1826 OR v'
+TD12 ❌ ok        'SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY days_to_death) AS m'
+TD13 ❌ ok        'SELECT \n    ROUND(COUNT(*) * 1.0 / (SELECT COUNT(*) FROM patients p JO'
+TD14 ❌ ok        'SELECT COUNT(*) FROM patients WHERE days_to_death >= 730;'
+TD15 ❌ ok        'SELECT COUNT(DISTINCT case_id)\nFROM (\n    SELECT case_id, MAX(days_to_'
+TD16 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE ajcc_pathologic_st'
+TD17 ❌ ok        'SELECT COUNT(DISTINCT case_id)\nFROM diagnoses\nWHERE ajcc_clinical_stag'
+TD18 ❌ ok        'SELECT COUNT(DISTINCT case_id)\nFROM diagnoses\nWHERE ajcc_pathologic_t '
+TD19 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM treatments WHERE treatment_type = '
+TD20 ❌ ok        'SELECT COUNT(DISTINCT case_id)\nFROM treatments\nWHERE treatment_type IN'
+TD21 ❌ ok        'SELECT COUNT(DISTINCT p.case_id)\nFROM patients p\nJOIN exposures e ON p'
+TD22 ❌ ok        'SELECT COUNT(DISTINCT molecular_tests.case_id)\nFROM molecular_tests\nJO'
+TD23 ❌ ok        "SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE tumor_grade IN ('G"
+TB1 – ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE ajcc_pathologic_st'
+TB2 – ok        'SELECT COUNT(DISTINCT e.case_id) \nFROM exposures e\nJOIN patients p ON '
+TB3 – ok        'SELECT COUNT(DISTINCT case_id) FROM exposures WHERE alcohol_history IS'
+TB4 – ok        'SELECT AVG(days_to_death) FROM patients WHERE days_to_death IS NOT NUL'
+TU1 – ok        'SELECT \n  e.tobacco_smoking_status, \n  AVG(p.days_to_death) AS avg_sur'
+TU2 – ok        "SELECT \n  (COUNT(DISTINCT CASE WHEN mt.gene_symbol = 'TP53' AND mt.tes"
+TU3 – sql_error 'SELECT AVG(bmi) AS average_bmi FROM patients;'
+TU4 – ok        'SELECT NULL AS insurance_type FROM patients LIMIT 1;'
+TU5 – sql_error 'SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY NULL) AS median_hou'
+┌───────────────────┬────────┬─────────┬──────────────┬────────────┬────────────┬────────────┬───────────────┐
+│        bot        │ scored │ correct │ exec_acc_pct │ sql_errors │ llm_errors │ avg_tokens │ avg_latency_s │
+│      varchar      │ int64  │  int64  │    double    │   int64    │   int64    │   double   │    double     │
+├───────────────────┼────────┼─────────┼──────────────┼────────────┼────────────┼────────────┼───────────────┤
+│ baseline@qwen3:8b │     58 │      27 │         46.6 │          3 │          0 │     1914.0 │          34.6 │
+└───────────────────┴────────┴─────────┴──────────────┴────────────┴────────────┴────────────┴───────────────┘
+
+TA1 ❌ ok        ''
+TA2 ❌ ok        ''
+TA3 ✅ ok        "SELECT COUNT(*) AS dead_count FROM patients WHERE vital_status = 'Dead"
+TA4 ✅ ok        'SELECT ROUND(AVG(age_at_index), 1) AS average_age FROM patients;'
+TA5 ❌ ok        ''
+TA6 ✅ ok        'SELECT race, COUNT(*) as count FROM patients GROUP BY race ORDER BY co'
+TA7 ❌ ok        "SELECT COUNT(*) FROM patients WHERE ethnicity = 'Hispanic or Latino';"
+TA8 ❌ ok        ''
+TA9 ❌ ok        ''
+TA10 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE progression_or_recurrence = 'recu"
+TA11 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE progression_or_rec'
+TA12 ❌ ok        'SELECT COUNT(*) FROM diagnoses WHERE diagnosis_is_primary_disease = fa'
+TA13 ❌ ok        ''
+TA14 ✅ ok        'SELECT COUNT(*) AS total_treatment_records FROM treatments;'
+TA15 ✅ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_or_therapy = 'yes' AND"
+TA16 ❌ ok        ''
+TA17 ✅ ok        'SELECT COUNT(DISTINCT therapeutic_agents) FROM treatments;'
+TA18 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM pathology_details WHERE margin_sta'
+TA19 ✅ ok        'SELECT COUNT(*) FROM pathology_details WHERE perineural_invasion_prese'
+TA20 ✅ ok        'SELECT ROUND(AVG(lymph_nodes_tested), 1) FROM pathology_details WHERE '
+TA21 ✅ ok        'SELECT MAX(lymph_nodes_positive) AS max_positive_lymph_nodes FROM path'
+TA22 ✅ ok        'SELECT COUNT(*) FROM exposures WHERE pack_years_smoked IS NOT NULL;'
+TA23 ❌ ok        ''
+TA24 ✅ ok        "SELECT COUNT(*) FROM exposures WHERE alcohol_history = 'Yes';"
+TA25 ❌ ok        ''
+TA26 ❌ ok        ''
+TA27 ✅ ok        "SELECT COUNT(*) FROM molecular_tests WHERE gene_symbol = 'EGFR' AND te"
+TA28 ❌ ok        ''
+TA29 ✅ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_intent_type = 'Palliat"
+TA30 ✅ ok        "SELECT COUNT(*) FROM patients WHERE vital_status = 'Dead' AND days_to_"
+TA31 ✅ ok        'SELECT MAX(days_to_death) FROM patients;'
+TA32 ❌ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_type = 'Radiation, Ext"
+TA33 ✅ ok        'SELECT laterality, COUNT(*) as count FROM diagnoses WHERE laterality I'
+TA34 ✅ ok        'SELECT cause_of_death, COUNT(*) as count FROM patients WHERE cause_of_'
+TA35 ✅ ok        "SELECT COUNT(*) FROM follow_ups WHERE progression_or_recurrence = 'Yes"
+TD1 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE diagnosis_is_prima'
+TD2 ✅ ok        'SELECT COUNT(*) FROM diagnoses WHERE diagnosis_is_primary_disease = TR'
+TD3 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE tissue_or_organ_of_origin = 'Lary"
+TD4 ❌ ok        ''
+TD5 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM molecular_tests WHERE laboratory_t'
+TD6 ✅ ok        'SELECT COUNT(DISTINCT p.case_id) FROM patients p WHERE NOT EXISTS (SEL'
+TD7 ✅ ok        'SELECT COUNT(DISTINCT d.case_id) FROM diagnoses d JOIN molecular_tests'
+TD8 ✅ ok        'SELECT COUNT(DISTINCT d.case_id) FROM diagnoses d JOIN molecular_tests'
+TD9 ❌ ok        'SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY days_to_death) AS m'
+TD10 ✅ ok        'WITH last_fu AS (SELECT case_id, MAX(days_to_follow_up) AS last_fu FRO'
+TD11 ❌ ok        "SELECT (COUNT(*) FILTER (WHERE vital_status = 'Alive' OR (vital_status"
+TD12 ❌ ok        'SELECT MEDIAN(days_to_death) AS median_survival FROM patients WHERE se'
+TD13 ❌ ok        'WITH last_fu AS (SELECT case_id, MAX(days_to_follow_up) AS last_fu FRO'
+TD14 ❌ ok        ''
+TD15 ✅ ok        'SELECT COUNT(DISTINCT p.case_id) FROM patients p LEFT JOIN (SELECT cas'
+TD16 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE diagnosis_is_prima'
+TD17 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE diagnosis_is_prima'
+TD18 ✅ ok        'SELECT COUNT(*) FROM diagnoses WHERE diagnosis_is_primary_disease = TR'
+TD19 ❌ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_type LIKE '%Radiation "
+TD20 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM treatments WHERE treatment_type = '
+TD21 ✅ ok        "SELECT COUNT(DISTINCT case_id) FROM exposures WHERE exposure_type = 'T"
+TD22 ❌ ok        'SELECT COUNT(DISTINCT e.case_id) FROM exposures e WHERE e.tobacco_smok'
+TD23 ✅ ok        "SELECT COUNT(*) FROM diagnoses WHERE tumor_grade IN ('G3', 'G4');"
+TB1 – ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE diagnosis_is_prima'
+TB2 – ok        "SELECT COUNT(*) FROM exposures WHERE tobacco_smoking_status = 'Current"
+TB3 – ok        ''
+TB4 – ok        'WITH last_fu AS (SELECT case_id, MAX(days_to_follow_up) AS last_fu FRO'
+TU1 – ok        'WITH last_fu AS (SELECT case_id, MAX(days_to_follow_up) AS last_fu FRO'
+TU2 – ok        'SELECT COUNT(DISTINCT p.case_id) / COUNT(*) * 100 AS fraction FROM pat'
+TU3 – ok        ''
+TU4 – ok        ''
+TU5 – ok        ''
+┌────────────────┬────────┬─────────┬──────────────┬────────────┬────────────┬────────────┬───────────────┐
+│      bot       │ scored │ correct │ exec_acc_pct │ sql_errors │ llm_errors │ avg_tokens │ avg_latency_s │
+│    varchar     │ int64  │  int64  │    double    │   int64    │   int64    │   double   │    double     │
+├────────────────┼────────┼─────────┼──────────────┼────────────┼────────────┼────────────┼───────────────┤
+│ agent@qwen3:8b │     58 │      31 │         53.4 │          0 │          0 │    10859.0 │         107.4 │
+└────────────────┴────────┴─────────┴──────────────┴────────────┴────────────┴────────────┴───────────────┘
+
+TA1 ✅ ok        'SELECT COUNT(*) FROM patients;'
+TA2 ❌ ok        ''
+TA3 ❌ ok        ''
+TA4 ✅ ok        'SELECT ROUND(AVG(age_at_index), 1) AS average_age FROM patients;'
+TA5 ❌ ok        'SELECT COUNT(*) FROM diagnoses WHERE age_at_diagnosis >= 70 AND age_at'
+TA6 ✅ ok        'SELECT race, COUNT(*) as count FROM patients GROUP BY race ORDER BY co'
+TA7 ❌ ok        ''
+TA8 ❌ ok        ''
+TA9 ❌ ok        ''
+TA10 ❌ ok        'SELECT COUNT(*) AS recurrence_count FROM diagnoses WHERE progression_o'
+TA11 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE progression_or_rec'
+TA12 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE primary_diagnosis = 'Metastases';"
+TA13 ❌ ok        ''
+TA14 ✅ ok        'SELECT COUNT(*) FROM treatments;'
+TA15 ✅ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_or_therapy = 'yes' AND"
+TA16 ❌ ok        ''
+TA17 ❌ ok        ''
+TA18 ❌ ok        ''
+TA19 ✅ ok        'SELECT COUNT(*) FROM pathology_details WHERE perineural_invasion_prese'
+TA20 ✅ ok        'SELECT ROUND(AVG(lymph_nodes_tested), 1) AS average_lymph_nodes FROM p'
+TA21 ✅ ok        'SELECT MAX(lymph_nodes_positive) AS max_positive_lymph_nodes FROM path'
+TA22 ✅ ok        'SELECT COUNT(DISTINCT case_id) FROM exposures WHERE pack_years_smoked '
+TA23 ✅ ok        'SELECT ROUND(AVG(pack_years_smoked), 1) AS average_pack_years FROM exp'
+TA24 ✅ ok        "SELECT COUNT(*) FROM exposures WHERE alcohol_history = 'Yes';"
+TA25 ❌ ok        ''
+TA26 ✅ ok        'SELECT timepoint_category, COUNT(*) as count FROM follow_ups WHERE tim'
+TA27 ✅ ok        "SELECT COUNT(*) FROM molecular_tests WHERE test_result = 'Amplified';"
+TA28 ❌ ok        ''
+TA29 ✅ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_intent_type = 'Palliat"
+TA30 ✅ ok        'SELECT COUNT(*) FROM patients WHERE days_to_death <= 365 AND vital_sta'
+TA31 ✅ ok        'SELECT MAX(days_to_death) FROM patients;'
+TA32 ❌ ok        "SELECT COUNT(*) FROM treatments WHERE treatment_type = 'Radiation, Ext"
+TA33 ✅ ok        'SELECT laterality, COUNT(*) as count FROM diagnoses WHERE laterality I'
+TA34 ✅ ok        'SELECT cause_of_death, COUNT(*) as count FROM patients WHERE vital_sta'
+TA35 ✅ ok        "SELECT COUNT(*) FROM follow_ups WHERE progression_or_recurrence = 'Yes"
+TD1 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE site_of_resection_or_biopsy = 'He"
+TD2 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE tissue_or_organ_of_origin = 'Mout"
+TD3 ❌ ok        ''
+TD4 ❌ ok        "SELECT COUNT(*) FROM molecular_tests WHERE laboratory_test = 'Human Pa"
+TD5 ✅ ok        'SELECT COUNT(DISTINCT case_id) AS hpv_negative_count FROM molecular_te'
+TD6 ✅ ok        'SELECT COUNT(*) AS unknown_hpv_count FROM patients p WHERE NOT EXISTS '
+TD7 ❌ ok        'SELECT COUNT(*) FROM diagnoses JOIN molecular_tests ON diagnoses.case_'
+TD8 ❌ ok        'SELECT COUNT(DISTINCT d.case_id) FROM diagnoses d JOIN molecular_tests'
+TD9 ❌ ok        'SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY days_to_death) AS m'
+TD10 ❌ ok        'SELECT COUNT(*) AS total_patients, SUM(CASE WHEN days_to_death >= 730 '
+TD11 ❌ ok        'SELECT COUNT(*) AS total_patients, SUM(CASE WHEN days_to_death >= 1826'
+TD12 ❌ ok        'SELECT MEDIAN(days_to_death) AS median_survival FROM patients WHERE se'
+TD13 ❌ ok        ''
+TD14 ❌ ok        ''
+TD15 ❌ ok        'SELECT COUNT(*) FROM follow_ups WHERE days_to_follow_up < 730;'
+TD16 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE ajcc_pathologic_stage = 'Stage IV"
+TD17 ❌ ok        "SELECT COUNT(*) FROM diagnoses WHERE ajcc_pathologic_stage IN ('Stage "
+TD18 ❌ ok        'SELECT COUNT(*) FROM diagnoses WHERE ajcc_pathologic_t IS NULL;'
+TD19 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM treatments WHERE treatment_type = '
+TD20 ❌ ok        'SELECT COUNT(DISTINCT case_id) FROM treatments WHERE chemo_concurrent_'
+TD21 ❌ ok        ''
+TD22 ❌ ok        'SELECT COUNT(DISTINCT p.case_id) FROM patients p JOIN molecular_tests '
+TD23 ✅ ok        "SELECT COUNT(DISTINCT case_id) FROM diagnoses WHERE tumor_grade IN ('G"
+TB1 – ok        ''
+TB2 – ok        "SELECT COUNT(*) FROM exposures WHERE tobacco_smoking_status = 'Heavy S"
+TB3 – ok        ''
+TB4 – ok        "SELECT AVG(days_to_death) FROM patients WHERE vital_status = 'Dead';"
+TU1 – ok        'SELECT e.tobacco_smoking_status, AVG(d.days_to_last_follow_up) AS mean'
+TU2 – ok        "SELECT COUNT(DISTINCT CASE WHEN gene_symbol = 'TP53' AND test_result !"
+TU3 – ok        ''
+TU4 – ok        ''
+TU5 – ok        ''
+┌────────────────────────┬────────┬─────────┬──────────────┬────────────┬────────────┬────────────┬───────────────┐
+│          bot           │ scored │ correct │ exec_acc_pct │ sql_errors │ llm_errors │ avg_tokens │ avg_latency_s │
+│        varchar         │ int64  │  int64  │    double    │   int64    │   int64    │   double   │    double     │
+├────────────────────────┼────────┼─────────┼──────────────┼────────────┼────────────┼────────────┼───────────────┤
+│ agent_no_docs@qwen3:8b │     58 │      22 │         37.9 │          0 │          0 │     9840.0 │         103.4 │
+└────────────────────────┴────────┴─────────┴──────────────┴────────────┴────────────┴────────────┴───────────────┘
+

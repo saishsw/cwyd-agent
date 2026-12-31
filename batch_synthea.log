@@ -1,0 +1,222 @@
+A1 ✅ ok        'SELECT COUNT(*) FROM patients;'
+A2 ✅ ok        "SELECT COUNT(*) FROM patients WHERE GENDER = 'F';"
+A3 ✅ ok        'SELECT COUNT(*) FROM patients WHERE DEATHDATE IS NOT NULL;'
+A4 ❌ ok        "SELECT COUNT(*) FROM encounters WHERE ENCOUNTERCLASS = 'EMERGENCY';"
+A5 ✅ ok        'SELECT \n    (COUNT(*) * 1.0 / (SELECT COUNT(*) FROM patients)) AS aver'
+A6 ❌ ok        'SELECT CODE, COUNT(*) AS prescription_count\nFROM medications\nGROUP BY '
+A7 ❌ ok        "SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION = '"
+A8 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nJOIN encounters e ON p.Id '
+A9 ❌ ok        "SELECT COUNT(DISTINCT PATIENT)\nFROM observations\nWHERE CATEGORY = 'BMI"
+A10 ✅ ok        'SELECT COUNT(DISTINCT DESCRIPTION) FROM medications;'
+A11 ❌ ok        'SELECT COUNT(*) \nFROM patients\nWHERE Id NOT IN (\n    SELECT DISTINCT P'
+A12 ❌ ok        'SELECT COUNT(DISTINCT PATIENT) FROM encounters WHERE ENCOUNTERCLASS = '
+A13 ❌ ok        "SELECT COUNT(*) FROM patients WHERE GENDER = 'Female' AND DEATHDATE IS"
+A14 ✅ ok        "SELECT COUNT(*) FROM patients WHERE BIRTHDATE < '1950-01-01';"
+A15 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM medications WHERE DESCRIPTION LIKE'
+A16 ❌ ok        'SELECT COUNT(*) \nFROM encounters \nJOIN patients ON encounters.PATIENT '
+A17 ✅ ok        'SELECT ROUND(AVG(BASE_COST), 2) FROM medications;'
+A18 ✅ ok        'SELECT CITY, COUNT(Id) AS num_patients\nFROM patients\nWHERE CITY IS NOT'
+A19 ❌ ok        "SELECT COUNT(*) FROM patients WHERE MARITAL = 'Married';"
+A20 ✅ ok        'SELECT COUNT(*) FROM patients WHERE MARITAL IS NULL;'
+A21 ✅ ok        'SELECT RACE, COUNT(*) AS count\nFROM patients\nGROUP BY RACE\nORDER BY co'
+A22 ✅ ok        "SELECT COUNT(*) FROM conditions WHERE START >= '2020-01-01' AND START "
+A23 ❌ ok        'SELECT ROUND(SUM(TOTAL_CLAIM_COST), 2) AS total_claim_cost\nFROM encoun'
+A24 ✅ ok        'SELECT PATIENT\nFROM encounters\nGROUP BY PATIENT\nORDER BY COUNT(*) DESC'
+A25 ✅ ok        'SELECT COUNT(*) FROM (SELECT PATIENT FROM encounters GROUP BY PATIENT '
+A26 ✅ ok        'SELECT ROUND(AVG(HEALTHCARE_EXPENSES), 2) FROM patients;'
+A27 ✅ ok        'SELECT COUNT(*) FROM medications WHERE TOTALCOST > 10000;'
+A28 ✅ ok        'SELECT COUNT(*) FROM patients WHERE DEATHDATE IS NOT NULL AND DEATHDAT'
+A29 ❌ ok        'SELECT COUNT(DISTINCT PROVIDER) FROM encounters WHERE ENCOUNTERCLASS ='
+A30 ❌ ok        "SELECT REASONDESCRIPTION\nFROM encounters\nWHERE ENCOUNTERCLASS = 'EMERG"
+A31 ✅ ok        'SELECT COUNT(*) FROM (\n    SELECT DESCRIPTION\n    FROM conditions\n    '
+A32 ✅ ok        'SELECT ENCOUNTERCLASS, COUNT(*) AS COUNT FROM encounters GROUP BY ENCO'
+A33 ✅ ok        "SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION = '"
+A34 ✅ ok        "SELECT COUNT(*) FROM patients WHERE COUNTY = 'Suffolk County';"
+A35 ❌ ok        'SELECT ROUND(AVG(num_med), 2) FROM (SELECT COUNT(DISTINCT CODE) AS num'
+D1 ❌ ok        'SELECT COUNT(DISTINCT patients.Id) FROM patients JOIN conditions ON pa'
+D2 ✅ ok        'SELECT COUNT(DISTINCT patients.Id)\nFROM patients\nJOIN conditions ON pa'
+D3 ✅ ok        'SELECT COUNT(DISTINCT patients.Id)\nFROM patients\nJOIN conditions ON pa'
+D4 ❌ ok        'SELECT COUNT(DISTINCT PATIENT)\nFROM conditions\nWHERE DESCRIPTION LIKE '
+D5 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nJOIN conditions c_prediab '
+D6 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nJOIN conditions c ON p.Id '
+D7 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nJOIN conditions c ON p.Id '
+D8 ❌ ok        'WITH LatestBMI AS (\n    SELECT \n        PATIENT,\n        CAST(VALUE AS'
+D9 ❌ ok        'SELECT COUNT(*) FROM (\n    SELECT PATIENT\n    FROM conditions\n    WHER'
+D10 ✅ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nJOIN conditions c ON p.Id '
+D11 ✅ ok        'WITH diabetic_patients AS (\n  SELECT DISTINCT PATIENT\n  FROM condition'
+D12 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nWHERE p.DEATHDATE IS NULL\n'
+D13 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nWHERE EXISTS (\n    SELECT '
+D14 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D15 ❌ ok        'SELECT COUNT(DISTINCT patients.Id)\nFROM patients\nWHERE EXISTS (\n    SE'
+D16 ✅ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nJOIN conditions c ON p.Id '
+D17 ❌ ok        'SELECT ROUND(AVG(CAST(VALUE AS DOUBLE)), 1) AS average_bmi\nFROM (\n    '
+D18 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nWHERE EXISTS (\n    SELECT '
+D19 ❌ ok        'SELECT COUNT(DISTINCT p.Id)\nFROM patients p\nJOIN (\n    SELECT \n       '
+D20 ❌ ok        'SELECT COUNT(*) AS count\nFROM patients p\nJOIN (\n    SELECT \n        PA'
+D21 ❌ ok        'SELECT \n    ROUND(\n        (COUNT(DISTINCT p.Id) * 100.0 / (SELECT COU'
+D22 ❌ ok        'SELECT COUNT(DISTINCT patients.Id)\nFROM patients\nJOIN conditions ON pa'
+D23 ✅ ok        'SELECT COUNT(*) FROM (\n    SELECT PATIENT\n    FROM conditions\n    WHER'
+B1 – ok        'SELECT DESCRIPTION, COUNT(DISTINCT PATIENT) AS num_patients\nFROM condi'
+B2 – ok        'SELECT COUNT(*) FROM patients WHERE EXTRACT(YEAR FROM CURRENT_DATE) - '
+B3 – ok        'SELECT AVG(EXTRACT(YEAR FROM AGE(CURRENT_DATE, BIRTHDATE))) AS average'
+B4 – ok        'SELECT DESCRIPTION, SUM(TOTALCOST) AS total_cost\nFROM medications\nGROU'
+U1 – ok        'SELECT VALUE AS blood_type, COUNT(*) AS count\nFROM observations\nWHERE '
+U2 – ok        'SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION LIK'
+U3 – ok        'SELECT ETHNICITY, COUNT(*) AS count FROM patients GROUP BY ETHNICITY O'
+U4 – ok        'SELECT DESCRIPTION, COUNT(*) AS count\nFROM observations\nGROUP BY DESCR'
+U5 – ok        'SELECT AVG(VALUE::DOUBLE) AS average_daily_step_count\nFROM observation'
+┌───────────────────┬────────┬─────────┬──────────────┬────────────┬────────────┬────────────┬───────────────┐
+│        bot        │ scored │ correct │ exec_acc_pct │ sql_errors │ llm_errors │ avg_tokens │ avg_latency_s │
+│      varchar      │ int64  │  int64  │    double    │   int64    │   int64    │   double   │    double     │
+├───────────────────┼────────┼─────────┼──────────────┼────────────┼────────────┼────────────┼───────────────┤
+│ baseline@qwen3:8b │     58 │      27 │         46.6 │          0 │          0 │     1304.0 │          33.0 │
+└───────────────────┴────────┴─────────┴──────────────┴────────────┴────────────┴────────────┴───────────────┘
+
+A1 ❌ ok        ''
+A2 ✅ ok        "SELECT COUNT(*) AS female_patient_count FROM patients WHERE GENDER = '"
+A3 ❌ ok        ''
+A4 ✅ ok        "SELECT COUNT(*) FROM encounters WHERE ENCOUNTERCLASS = 'emergency';"
+A5 ✅ ok        'SELECT COUNT(*) / COUNT(DISTINCT PATIENT) AS average_encounters_per_pa'
+A6 ✅ ok        'SELECT CODE, DESCRIPTION, COUNT(*) AS freq FROM medications GROUP BY C'
+A7 ✅ ok        "SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION = '"
+A8 ✅ ok        'SELECT COUNT(DISTINCT patients.Id) FROM patients JOIN encounters ON pa'
+A9 ❌ ok        "SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION = '"
+A10 ✅ ok        'SELECT COUNT(DISTINCT DESCRIPTION) FROM medications;'
+A11 ❌ ok        ''
+A16: LLM call failed: HTTPConnectionPool(host='localhost', port=11434): Read timed out. (read timeout=600)
+A12 ❌ ok        'SELECT COUNT(DISTINCT PATIENT) FROM encounters WHERE DESCRIPTION LIKE '
+A13 ✅ ok        "SELECT COUNT(*) FROM patients WHERE GENDER = 'F' AND DEATHDATE IS NOT "
+A14 ✅ ok        "SELECT COUNT(*) AS count FROM patients WHERE BIRTHDATE < '1950-01-01';"
+A15 ❌ ok        ''
+A17 ✅ ok        'SELECT ROUND(AVG(BASE_COST), 2) AS average_base_cost FROM medications;'
+A18 ✅ ok        'SELECT CITY, COUNT(*) as count FROM patients GROUP BY CITY ORDER BY co'
+A19 ❌ ok        ''
+A20 ❌ ok        ''
+A21 ✅ ok        'SELECT RACE, COUNT(*) as count FROM patients GROUP BY RACE ORDER BY co'
+A22 ✅ ok        'SELECT COUNT(*) FROM conditions WHERE "START" BETWEEN \'2020-01-01\' AND'
+A23 ✅ ok        'SELECT ROUND(SUM(TOTAL_CLAIM_COST), 2) AS total_claim_cost FROM encoun'
+A24 ✅ ok        'SELECT PATIENT, COUNT(*) as encounter_count FROM encounters GROUP BY P'
+A25 ✅ ok        'SELECT COUNT(*) FROM (SELECT PATIENT FROM encounters GROUP BY PATIENT '
+A26 ❌ ok        'SELECT ROUND(AVG(total_per_patient), 2) AS average_healthcare_expenses'
+A27 ✅ ok        'SELECT COUNT(*) FROM medications WHERE TOTALCOST > 10000;'
+A28 ✅ ok        "SELECT COUNT(*) AS death_count FROM patients WHERE DEATHDATE >= '2020-"
+A29 ✅ ok        'SELECT COUNT(DISTINCT PROVIDER) FROM encounters WHERE ENCOUNTERCLASS ='
+A30 ✅ ok        'SELECT REASONDESCRIPTION, COUNT(*) AS cnt FROM encounters WHERE ENCOUN'
+A31 ❌ ok        ''
+A32 ❌ ok        ''
+A33 ❌ ok        ''
+A34 ✅ ok        "SELECT COUNT(Id) AS Suffolk_Count FROM patients WHERE COUNTY = 'Suffol"
+A35 ❌ ok        ''
+D1 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM conditions WHERE CODE = 44054006;'
+D2 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D3 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM conditions WHERE CODE = 59621000;'
+D4 ✅ ok        'SELECT COUNT(DISTINCT c1.PATIENT) FROM conditions c1 JOIN conditions c'
+D5 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM conditions WHERE CODE = 15777000 A'
+D6 ✅ ok        'SELECT COUNT(DISTINCT patients.Id) FROM patients JOIN conditions ON pa'
+D7 ✅ ok        'SELECT COUNT(DISTINCT c.PATIENT) FROM conditions c JOIN observations o'
+D8 ✅ ok        'WITH latest_bmi AS (SELECT PATIENT, VALUE, ROW_NUMBER() OVER (PARTITIO'
+D9 ✅ ok        'SELECT COUNT(DISTINCT patients.Id) FROM patients JOIN conditions ON pa'
+D10 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D11 ❌ ok        'SELECT (COUNT(DISTINCT diabetes.PATIENT) * 100.0 / (SELECT COUNT(DISTI'
+D12 ✅ ok        'SELECT COUNT(DISTINCT patients.Id) FROM patients JOIN conditions ON pa'
+D13 ✅ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D14 ✅ ok        'SELECT COUNT(*) FROM patients JOIN conditions ON patients.Id = conditi'
+D15 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM conditions WHERE CODE = 59621000 A'
+D16 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D17 ❌ ok        'SELECT ROUND(AVG(bmi), 1) AS average_bmi FROM ( SELECT (CAST(o1.VALUE '
+D18 ✅ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D19 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN (SELECT PATIENT, MAX('
+D20 ✅ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN (SELECT PATIENT, VALU'
+D21 ✅ ok        'SELECT ROUND((COUNT(DISTINCT CASE WHEN conditions.CODE = 59621000 THEN'
+D22 ✅ ok        'SELECT COUNT(DISTINCT patients.Id) FROM patients JOIN conditions ON pa'
+D23 ✅ ok        'SELECT COUNT(*) FROM (SELECT DISTINCT PATIENT FROM conditions WHERE CO'
+B1 – ok        'SELECT CODE, DESCRIPTION, COUNT(*) AS count FROM conditions WHERE CODE'
+B2 – ok        ''
+B3 – sql_error 'SELECT AVG(AGE(current_date, BIRTHDATE)) AS average_age_days FROM pati'
+B4 – ok        'SELECT DESCRIPTION, BASE_COST FROM medications ORDER BY BASE_COST DESC'
+U1 – ok        ''
+U2 – ok        ''
+U3 – ok        ''
+U4 – ok        ''
+U5 – ok        ''
+┌────────────────┬────────┬─────────┬──────────────┬────────────┬────────────┬────────────┬───────────────┐
+│      bot       │ scored │ correct │ exec_acc_pct │ sql_errors │ llm_errors │ avg_tokens │ avg_latency_s │
+│    varchar     │ int64  │  int64  │    double    │   int64    │   int64    │   double   │    double     │
+├────────────────┼────────┼─────────┼──────────────┼────────────┼────────────┼────────────┼───────────────┤
+│ agent@qwen3:8b │     57 │      38 │         66.7 │          1 │          1 │    10818.0 │         112.7 │
+└────────────────┴────────┴─────────┴──────────────┴────────────┴────────────┴────────────┴───────────────┘
+
+A1 ✅ ok        'SELECT COUNT(*) AS num_patients FROM patients;'
+A2 ✅ ok        "SELECT COUNT(*) AS female_count FROM patients WHERE GENDER = 'F';"
+A3 ✅ ok        'SELECT COUNT(*) AS deceased_count FROM patients WHERE DEATHDATE IS NOT'
+A4 ❌ ok        ''
+A5 ✅ ok        'SELECT AVG(encounter_count) AS average_encounters FROM (SELECT COUNT(*'
+A6 ✅ ok        'SELECT CODE, DESCRIPTION, COUNT(*) AS prescription_count FROM medicati'
+A7 ❌ ok        'SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION LIK'
+A8 ✅ ok        'SELECT COUNT(DISTINCT patients.Id) FROM patients JOIN encounters ON pa'
+A9 ❌ ok        "SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION = '"
+A10 ✅ ok        'SELECT COUNT(DISTINCT DESCRIPTION) FROM medications;'
+A11 ✅ ok        'SELECT COUNT(*) AS patient_count FROM patients WHERE Id NOT IN (SELECT'
+A12 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM encounters WHERE ENCOUNTERCLASS = '
+A13 ✅ ok        "SELECT COUNT(*) FROM patients WHERE GENDER = 'F' AND DEATHDATE IS NOT "
+A14 ✅ ok        "SELECT COUNT(*) FROM patients WHERE BIRTHDATE < '1950-01-01'"
+A15 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM medications WHERE DESCRIPTION LIKE'
+A16 ✅ ok        'SELECT COUNT(*) FROM encounters JOIN patients ON encounters.PATIENT = '
+A17 ✅ ok        'SELECT ROUND(AVG(BASE_COST), 2) AS average_base_cost FROM medications;'
+A18 ✅ ok        'SELECT CITY, COUNT(*) as count FROM patients GROUP BY CITY ORDER BY co'
+A19 ❌ ok        "SELECT COUNT(*) FROM patients WHERE MARITAL = 'Married';"
+A20 ✅ ok        'SELECT COUNT(*) FROM patients WHERE MARITAL IS NULL;'
+A21 ✅ ok        'SELECT RACE, COUNT(*) as count FROM patients GROUP BY RACE ORDER BY co'
+A22 ✅ ok        'SELECT COUNT(*) AS count FROM conditions WHERE "START" BETWEEN \'2020-0'
+A23 ✅ ok        'SELECT ROUND(SUM(TOTAL_CLAIM_COST), 2) AS total_claim_cost FROM encoun'
+A24 ✅ ok        'SELECT PATIENT, COUNT(*) as encounter_count FROM encounters GROUP BY P'
+A25 ✅ ok        'SELECT COUNT(*) as patient_count FROM (SELECT PATIENT FROM encounters '
+A26 ❌ ok        'SELECT ROUND(AVG(total_expense), 2) AS average_healthcare_expenses FRO'
+A27 ✅ ok        'SELECT COUNT(*) FROM medications WHERE TOTALCOST > 10000;'
+A28 ❌ ok        ''
+A29 ❌ ok        ''
+A30 ❌ ok        ''
+A31 ✅ ok        'SELECT COUNT(*) AS answer FROM (SELECT DESCRIPTION FROM conditions GRO'
+A32 ❌ ok        ''
+A33 ✅ ok        "SELECT COUNT(DISTINCT PATIENT) FROM observations WHERE DESCRIPTION = '"
+A34 ✅ ok        "SELECT COUNT(*) AS count FROM patients WHERE COUNTY = 'Suffolk County'"
+A35 ❌ ok        'SELECT ROUND(AVG(distinct_meds), 2) as average FROM (SELECT COUNT(DIST'
+D1 ❌ ok        'SELECT COUNT(DISTINCT PATIENT) FROM conditions WHERE DESCRIPTION LIKE '
+D2 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D3 ❌ ok        ''
+D4 ❌ ok        ''
+D5 ❌ ok        ''
+D6 ❌ ok        ''
+D7 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D8 ❌ ok        ''
+D9 ❌ ok        'SELECT COUNT(DISTINCT c.PATIENT) FROM conditions c JOIN observations o'
+D10 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D11 ❌ ok        ''
+D12 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D13 ❌ ok        ''
+D14 ✅ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D15 ✅ ok        'SELECT COUNT(DISTINCT PATIENT) FROM conditions WHERE DESCRIPTION LIKE '
+D16 ❌ ok        ''
+D17 ❌ ok        'SELECT ROUND(AVG(CAST(value AS FLOAT)), 1) AS avg_bmi FROM (SELECT o.v'
+D18 ❌ ok        'SELECT COUNT(DISTINCT p1.PATIENT) FROM (SELECT DISTINCT PATIENT FROM o'
+D19 ❌ ok        'SELECT COUNT(*) FROM patients WHERE DEATHDATE IS NULL AND Id IN (SELEC'
+D20 ✅ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN (SELECT o1.PATIENT, o'
+D21 ❌ ok        ''
+D22 ❌ ok        'SELECT COUNT(DISTINCT p.Id) FROM patients p JOIN conditions c ON p.Id '
+D23 ❌ ok        ''
+B1 – ok        ''
+B2 – ok        'SELECT COUNT(*) FROM patients WHERE BIRTHDATE IS NOT NULL AND DEATHDAT'
+B3 – ok        'SELECT AVG(AGE(BIRTHDATE)) AS average_age FROM patients WHERE BIRTHDAT'
+B4 – ok        'SELECT DESCRIPTION, TOTALCOST FROM medications ORDER BY TOTALCOST DESC'
+U1 – ok        ''
+U2 – sql_error 'SELECT COUNT(DISTINCT PATIENT) FROM conditions WHERE DESCRIPTION LIKE '
+U3 – ok        ''
+U4 – ok        ''
+U5 – ok        ''
+┌────────────────────────┬────────┬─────────┬──────────────┬────────────┬────────────┬────────────┬───────────────┐
+│          bot           │ scored │ correct │ exec_acc_pct │ sql_errors │ llm_errors │ avg_tokens │ avg_latency_s │
+│        varchar         │ int64  │  int64  │    double    │   int64    │   int64    │   double   │    double     │
+├────────────────────────┼────────┼─────────┼──────────────┼────────────┼────────────┼────────────┼───────────────┤
+│ agent_no_docs@qwen3:8b │     58 │      28 │         48.3 │          1 │          0 │     9902.0 │         109.1 │
+└────────────────────────┴────────┴─────────┴──────────────┴────────────┴────────────┴────────────┴───────────────┘
+
