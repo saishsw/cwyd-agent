@@ -20,6 +20,17 @@ ENTITIES = {
     "follow_ups":        ("follow_ups",                   "case_id"),
     "molecular_tests":   ("follow_ups.molecular_tests",   "follow_up_id"),
 }
+CHECKS = [
+    # (what must be true,                 SQL that counts rows breaking it; must return 0)
+    ("treatments -> diagnoses",           "SELECT COUNT(*) FROM treatments WHERE diagnosis_id NOT IN (SELECT diagnosis_id FROM diagnoses)"), # 1-3 Referential Integrity: child points to parent
+    ("pathology_details -> diagnoses",    "SELECT COUNT(*) FROM pathology_details WHERE diagnosis_id NOT IN (SELECT diagnosis_id FROM diagnoses)"),
+    ("molecular_tests -> follow_ups",     "SELECT COUNT(*) FROM molecular_tests WHERE follow_up_id NOT IN (SELECT follow_up_id FROM follow_ups)"),
+    ("diagnosis_id is unique",            "SELECT COUNT(*) - COUNT(DISTINCT diagnosis_id) FROM diagnoses"), 
+    ("one demographics row per patient",  "SELECT COUNT(*) - COUNT(DISTINCT case_id) FROM demographics"),
+    ("one primary diagnosis per patient", "SELECT COUNT(*) FROM (SELECT case_id FROM diagnoses GROUP BY case_id "
+                                          "HAVING COUNT(*) FILTER (WHERE diagnosis_is_primary_disease) != 1)"),
+]
+
 
 def clean(value):
     """Placeholder strings -> None (SQL NULL). Everything else unchanged."""
@@ -88,6 +99,26 @@ def load(cases: list) -> None:
         FROM cases c LEFT JOIN demographics d USING (case_id)""")
     con.close()
 
+def verify() -> None:
+    """Run every integrity check; exit with an error if any fails."""
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    checks = list(CHECKS)
+    for table in ENTITIES:                                    # config-driven: one pair of checks per table, so we don't have to manually write no missing case_id and case_id exists in cases.
+        checks.append((f"{table}: no missing case_id", f"SELECT COUNT(*) FROM {table} WHERE case_id IS NULL"))
+        if table != "cases":
+            checks.append((f"{table}: case_id exists in cases",
+                           f"SELECT COUNT(*) FROM {table} WHERE case_id NOT IN (SELECT case_id FROM cases)"))
+        failed = 0
+    for name, sql in checks:                                  # each (name, SQL) pair
+        bad = con.execute(sql).fetchone()[0]                  # run the query -> number of rule-breaking rows
+        ok = bad == 0                                         # a check passes only when NO rows break the rule
+        failed += not ok                                      # add 1 if this check failed, 0 if it passed
+        print(f"{'PASS' if ok else 'FAIL'}  {name:<42} bad rows: {bad}")
+    con.close()                                               # release the database file
+    if failed:                                                # any failures at all?
+        raise SystemExit(f"{failed} integrity check(s) failed")   # stop the program with an error
+
 if __name__ == "__main__":
-    cases = json.loads((RAW / "cases.json").read_text())
-    load(cases)
+    cases = json.loads((RAW / "cases.json").read_text())    
+    load(cases)                                             
+    verify()                                               

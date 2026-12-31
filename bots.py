@@ -2,7 +2,7 @@ import re
 
 import duckdb
 
-from llm import generate                    
+from llm import MODEL_TAG, generate
 from load_data import DB_PATH, TABLES      
 from sql_tool import run_sql               
 
@@ -34,7 +34,7 @@ def baseline(question: str) -> dict:
     r = generate(question, system=BASELINE_SYSTEM)   
     sql = extract_sql(r.text)
     return {
-        "bot": "baseline",                  
+        "bot": "baseline" + MODEL_TAG,      
         "question": question,
         "sql": sql,
         "result": run_sql(sql),             
@@ -205,6 +205,8 @@ def agent(question: str, use_docs: bool = True) -> dict:
             args = dict(call.args or {})
             if call.name == "final_answer":                              # stop condition
                 final = args
+                if isinstance(final.get("assumptions"), str):           # local models sometimes send one string
+                    final["assumptions"] = [final["assumptions"]]
                 trace.append((step, "final_answer", json.dumps(args), ""))
                 break
             if not use_docs and call.name == "search_docs":
@@ -222,10 +224,10 @@ def agent(question: str, use_docs: bool = True) -> dict:
         trace.append((MAX_STEPS, "step_limit", "", ""))
         final = {"answer": "Stopped: step limit reached.", "sql": "", "assumptions": [], "confident": False}
 
-    save_trace(question, trace, "agent" if use_docs else "agent_no_docs")
+    save_trace(question, trace, ("agent" if use_docs else "agent_no_docs") + MODEL_TAG)
     sql = (final.get("sql") or "").strip()
     return {                                  
-        "bot": "agent" if use_docs else "agent_no_docs",
+        "bot": ("agent" if use_docs else "agent_no_docs") + MODEL_TAG,
         "question": question,
         "sql": sql,
         "result": run_sql(sql) if sql else EMPTY,   

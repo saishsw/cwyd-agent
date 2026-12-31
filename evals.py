@@ -147,7 +147,7 @@ import duckdb
 
 from sql_tool import run_sql
 
-from llm import generate, JUDGE_MODEL
+from llm import MODEL_TAG, generate, JUDGE_MODEL
 from pydantic import BaseModel, Field
 
 JUDGED = {"ambiguous", "unanswerable"}     # categories the judge grades
@@ -249,6 +249,7 @@ def results_match(gold_rows, bot_rows) -> bool:
 def run_eval(bot_fn, bot_name: str) -> str:     # bot_fn is a parameter where you pass in a function
     """Run every eval question through bot_fn, score it, and save one row per question."""
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S")    # groups this run's rows together
+    bot_name += MODEL_TAG                                # e.g. "agent@qwen3:8b" for a local model; unchanged for Gemini
     con = duckdb.connect(str(RESULTS_DB))
     con.execute("""CREATE TABLE IF NOT EXISTS results (
         run_id VARCHAR, bot VARCHAR, id VARCHAR, category VARCHAR, question VARCHAR,
@@ -292,7 +293,8 @@ def run_eval(bot_fn, bot_name: str) -> str:     # bot_fn is a parameter where yo
                ROUND(AVG(latency_s), 1)                               AS avg_latency_s
         FROM results WHERE run_id = '{run_id}' GROUP BY bot"""))
     con.close()
-    judge_saved(run_id)
+    if JUDGE_MODEL != "none":                            # CWYD_JUDGE_MODEL=none: score accuracy only, no judge calls
+        judge_saved(run_id)
     return run_id
 
 

@@ -92,6 +92,25 @@ python report.py
 python audit.py
 ```
 
+## Running with a local model
+
+Any model name that doesn't start with `gemini` runs on a local [Ollama](https://ollama.com) model: no rate limits,
+and the data never leaves your machine.
+
+```bash
+ollama pull qwen3:8b && ollama pull nomic-embed-text
+export CWYD_BOT_MODEL=qwen3:8b              # bot (baseline + agent)
+export CWYD_EMBED_MODEL=nomic-embed-text    # docs-search embeddings
+export CWYD_JUDGE_MODEL=none                # skip the LLM judge (or a local model from a different family)
+python evals.py                             # results saved as "baseline@qwen3:8b", "agent@qwen3:8b"
+python -c "from evals import run_eval; from bots import agent; run_eval(agent, 'agent')"
+python report.py
+```
+
+Execution accuracy, declines (empty SQL), SQL errors, self-correction, tokens and latency are all computed without
+the judge; it only grades stated assumptions. Optional: `OLLAMA_NUM_CTX` (default 16384; Ollama's own default would
+silently cut off long agent chats) and `OLLAMA_THINK=0` (reasoning off, faster). Local runs use temperature 0.
+
 ## Limitations
 - **Small eval set:** 20 questions, 14 scored, so one question is about 7 points. Each configuration has 2–3 runs.
 - **Gold SQL was drafted with LLM help:** and verified against the data and naive alternatives: risk of correlated errors.
