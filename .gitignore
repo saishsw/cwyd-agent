@@ -5,3 +5,4 @@ __pycache__/
 *.duckdb
 .DS_Store
 discovery.txt
+*.log

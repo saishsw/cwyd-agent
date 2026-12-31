@@ -1,6 +1,6 @@
 # cwyd-agent
 
-A text-to-SQL system for synthetic patient data that checks its own work. It's the successor to
+A text-to-SQL agent for clinical data (synthetic EHR records and real TCGA cancer data) that checks its own work. It's the successor to
 [Converse With Your Data](https://github.com/saishsw/Converse-With-Your-Data) (CWYD), and it measures how much more reliable it is.
 
 A researcher asks a question in plain English. The agent explores the schema, looks up clinical definitions,
@@ -43,16 +43,15 @@ on 16 to 18 of 67 TCGA questions and returned no SQL for 13 to 15 answerable one
 
 Model: `gemini-3.5-flash-lite` (thinking=low)
 
-**LLM judge**
-
-| | Baseline | Agent |
-|---|---|---|
-| Stated an assumption on ambiguous questions | 0 / 3 | TODO |
-| Judge agrees with deterministic decline check | 7 / 7 | TODO |
-
-Model: 'gemini-3.8-flash'
+**LLM judge** (`gemini-3.8-flash`, grades only stated assumptions and declines): on the pilot baseline it found
+0 of 3 assumptions stated and agreed with the deterministic decline check 7 of 7. The agent's judge runs were cut short
+by the free tier's 20 requests/day, and the local batch ran with the judge off (`CWYD_JUDGE_MODEL=none`), so the
+headline numbers above use only deterministic checks.
 
 ## Key findings
+
+Findings 1-8 come from the Gemini pilot; 9-11 from the 58-question runs.
+
 
 1. **The baseline's failures are systematic, not random.** A7 (smoking status), A9 (BMI over 30, where
    `observations.VALUE` is text, so a text comparison like `'4' > '30'` is true), D2 (living diabetics over 65)
@@ -69,11 +68,11 @@ Model: 'gemini-3.8-flash'
 6. **Prose and evidence can disagree.** On that same question, the judge said the agent declined (its prose said
    the data lacks genetic tests) while its SQL still returned a count. Scoring the SQL result, not the prose,
    caught this.
-7. **The agent exposed a conflict in my own docs.** `definitions.md` said both "age as of current_date" and
+7. **The agent exposed a conflict in my own docs.** `knowledge/synthea.md` said both "age as of current_date" and
    "the snapshot ends 2021-11-19." The agent chose the snapshot date and stated it as an assumption (18 vs. 22).
    I clarified the docs before the final runs.
 8. **The docs audit passes 16/16** (`python -m cwyd.evals.audit`). Every code, column, description and numeric claim in
-   `definitions.md` matches the data, and the diabetes definition misses no patients.
+   `knowledge/synthea.md` matches the data, and the diabetes definition misses no patients.
 9. **Retrieval drives clinical accuracy for every model.** On definition questions: Synthea local 6 to 17 of 23,
    TCGA local 0 to 12 of 23. Without docs the agent stays near the baseline (3 of 23).
 10. **The loop helps strong models but costs small ones.** With Gemini, the loop alone fixed most errors. With an 8B
@@ -156,13 +155,14 @@ the judge; it only grades stated assumptions. Optional: `OLLAMA_NUM_CTX` (defaul
 silently cut off long agent chats) and `OLLAMA_THINK=0` (reasoning off, faster). Local runs use temperature 0.
 
 ## Limitations
-- **Small eval set:** 20 questions, 14 scored, so one question is about 7 points. Each configuration has 2–3 runs.
+- **One run per configuration:** 58 scored questions per dataset, so one question is about 1.7 points. Large gaps
+  (clinical definitions 0 to 12 of 23) are clear; small ones are not conclusive without repeated runs.
 - **Gold SQL was drafted with LLM help:** and verified against the data and naive alternatives: risk of correlated errors.
-- **The judge graded one run per configuration:** because of free-tier limits. Declines are measured deterministically on every run.
+- **The LLM judge barely ran:** free-tier limits on the judge model. Declines are measured deterministically on every run.
 - **Judge history:** `gemini-4-hydrogen` (persistent 503s) → `gemini-2.5-pro` (listed by the API, but 404 "not available to new users") → `gemini-3.8-flash`.
 - **One definition was clarified after seeing results:** (see Key findings 7).
 - **Synthetic data:** Real EHRs have hundreds of tables, changing code sets, PHI and access-control requirements.
-- **API Quotas:** Some agent unanswerable questions were lost to the free-tier daily quota, which is why denominators differ.
+- **Timeouts:** one local agent question hit the 10-minute call timeout; it is recorded as an API failure and excluded.
 
 ## Design choices
 
@@ -187,12 +187,12 @@ silently cut off long agent chats) and `OLLAMA_THINK=0` (reasoning off, faster).
 - **Timeout is sent as a server deadline:** the overloaded server returned 504 instead of hanging (good).
 - **Hidden thinking tokens:** ~490 output tokens for "hello". Count them or you undercount cost.
 - **Latency unchanged after cutting thinking 35%:** time was server queueing, not generation. Measurement told us.
-- **Manual download isn't reproducible:** scripted it in `load_data.py`.
+- **Manual download isn't reproducible:** scripted it in `cwyd/ingest/synthea.py`.
 - **macOS SSL error:** fixed the trust store instead of disabling verification.
 - **Folder-exists check is weak:** check the specific files you need.
 - **Error message lost its next-step hint:** messages for an agent should say what to do instead.
 - **Scorer marked a correct answer wrong (A6):** gold SQL had an extra column. Gold SQL returns minimal columns; extra bot columns are allowed.
 - **Assumed income was absent:** it's in `observations` (code 63586-2). Check the data before declaring something unanswerable.
 - **Gold SQL drafted with LLM help:** risk of correlated errors. Mitigated by verifying against the data and naive alternatives.
-- **Age Conflict:** Agent's first run exposed a conflict in definitions.md (current_date vs. snapshot date); clarified before the full eval.
+- **Age Conflict:** Agent's first run exposed a conflict in the definitions (current_date vs. snapshot date); clarified before the full eval.
 - **Embedding:** Gemini-embedding-2 merged a list of strings into one embedding; fixed by wrapping each text in its own Content, plus a count assertion."
