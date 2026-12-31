@@ -95,7 +95,7 @@ def load(cases: list) -> None:
         print(f"{table:<20} {len(rows):>5} flattened   {n:>5} in DuckDB")
 
     con.execute("""CREATE OR REPLACE VIEW patients AS
-        SELECT c.case_id, c.submitter_id, c.primary_site, c.disease_type, d.* EXCLUDE (case_id)
+        SELECT c.case_id, c.submitter_id, c.primary_site, c.disease_type, d.* EXCLUDE (case_id, submitter_id)
         FROM cases c LEFT JOIN demographics d USING (case_id)""")
     con.close()
 
