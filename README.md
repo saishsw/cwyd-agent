@@ -7,11 +7,31 @@ A researcher asks a question in plain English. The agent explores the schema, lo
 writes and tests SQL, fixes its own errors, and returns the answer, the SQL it ran, and the assumptions it made,
 or declines when the data can't answer the question.
 
-Data: [Synthea](https://synthea.mitre.org) synthetic patient records (Nov 2021 sample, 1,163 patients, 5 tables). No real patient data.
+Data: [Synthea](https://synthea.mitre.org) synthetic patient records (Nov 2021 sample, 1,163 patients, 5 tables), and real
+[TCGA-HNSC](https://portal.gdc.cancer.gov/projects/TCGA-HNSC) head and neck cancer data (528 patients, GDC open access).
 
 ## Results
 
-**Agent**
+**58 scored questions per dataset** (67 total: 35 answerable, 23 needing clinical definitions, 4 ambiguous,
+5 unanswerable), one run per configuration. Execution accuracy, with definition-question accuracy in parentheses:
+
+| Dataset, bot model | Baseline (one-shot) | Agent, no docs (ablation) | Full agent |
+|---|---|---|---|
+| Synthea, `gemini-3.5-flash-lite` | 79.3% (14/23) | n/a | **98.3%** (23/23) |
+| Synthea, `qwen3:8b` (local) | 46.6% (6/23) | 48.3% (3/23) | **66.7%** (17/23) |
+| TCGA-HNSC, `qwen3:8b` (local) | 46.6% (0/23) | 37.9% (3/23) | **53.4%** (12/23) |
+
+Correct declines (of 5 unanswerable): baseline 0 everywhere; full agent 4 (Gemini), 5 and 3 (local, Synthea and TCGA).
+Cost: the agent uses about 6 to 18 times the baseline's tokens. With the local model, the agents hit the 8-step limit
+on 16 to 18 of 67 TCGA questions and returned no SQL for 13 to 15 answerable ones.
+
+**Before and after (TCGA, local model):**
+- "What is the median overall survival?" Baseline: `MEDIAN(days_to_death)` = 430 days, which ignores the 304 patients
+  still alive. Correct (Kaplan-Meier, censoring-aware): 1,718 days, about 4 times longer.
+- "What is the average survival time?" Baseline: `AVG(days_to_death)`. Agent with docs: used the Kaplan-Meier recipe.
+- HPV questions: baseline 0/5, full agent 4/5 (it applied "missing HPV is not negative"; 403 of 528 patients have no usable HPV result).
+
+**Earlier pilot (14 scored questions, Gemini)**
 | | Baseline (CWYD-style one-shot) | Agent, no docs (ablation) | Full agent |
 |---|---|---|---|
 | Execution accuracy (14 scored questions) | **69.0%** (64.3–71.4, 3 runs) | **92.9%** (2 runs) | **100%** (2 runs) |
@@ -54,6 +74,13 @@ Model: 'gemini-3.8-flash'
    I clarified the docs before the final runs.
 8. **The docs audit passes 16/16** (`python -m cwyd.evals.audit`). Every code, column, description and numeric claim in
    `definitions.md` matches the data, and the diabetes definition misses no patients.
+9. **Retrieval drives clinical accuracy for every model.** On definition questions: Synthea local 6 to 17 of 23,
+   TCGA local 0 to 12 of 23. Without docs the agent stays near the baseline (3 of 23).
+10. **The loop helps strong models but costs small ones.** With Gemini, the loop alone fixed most errors. With an 8B
+   local model, long tool loops made it give up on easy questions (TCGA plain-SQL accuracy fell from 27 to 19 of 35).
+   Next step: route simple questions to one-shot and clinical ones to the agent.
+11. **Survival is the hardest clinical concept.** With docs, the local agent got the 2-year Kaplan-Meier probability
+   and the censoring count right, but still answered "median survival" with a naive percentile of `days_to_death`.
 
 ## How it works
 
