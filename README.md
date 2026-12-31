@@ -17,11 +17,11 @@ Data: [Synthea](https://synthea.mitre.org) synthetic patient records (Nov 2021 s
 
 | Dataset, bot model | Baseline (one-shot) | Agent, no docs (ablation) | Full agent |
 |---|---|---|---|
-| Synthea, `gemini-3.5-flash-lite` | 79.3% (14/23) | n/a | **98.3%** (23/23) |
+| Synthea, `gemini-3.5-flash-lite` | 79.3% (14/23) | 86.2% (17/23) | **98.3%** (23/23) |
 | Synthea, `qwen3:8b` (local) | 46.6% (6/23) | 48.3% (3/23) | **66.7%** (17/23) |
 | TCGA-HNSC, `qwen3:8b` (local) | 46.6% (0/23) | 37.9% (3/23) | **53.4%** (12/23) |
 
-Correct declines (of 5 unanswerable): baseline 0 everywhere; full agent 4 (Gemini), 5 and 3 (local, Synthea and TCGA).
+Correct declines (of 5 unanswerable): baseline 0 everywhere; full agent 4 (Gemini), 5 and 3 (local, Synthea and TCGA); no-docs agent 4 (Gemini).
 Cost: the agent uses about 6 to 18 times the baseline's tokens. With the local model, the agents hit the 8-step limit
 on 16 to 18 of 67 TCGA questions and returned no SQL for 13 to 15 answerable ones.
 
@@ -73,9 +73,11 @@ Findings 1-8 come from the Gemini pilot; 9-11 from the 58-question runs.
    I clarified the docs before the final runs.
 8. **The docs audit passes 16/16** (`python -m cwyd.evals.audit`). Every code, column, description and numeric claim in
    `knowledge/synthea.md` matches the data, and the diabetes definition misses no patients.
-9. **Retrieval drives clinical accuracy for every model.** On definition questions: Synthea local 6 to 17 of 23,
-   TCGA local 0 to 12 of 23. Without docs the agent stays near the baseline (3 of 23).
-10. **The loop helps strong models but costs small ones.** With Gemini, the loop alone fixed most errors. With an 8B
+9. **Retrieval drives clinical accuracy for every model.** On definition questions (baseline, no docs, full agent):
+   Synthea Gemini 14, 17, 23 of 23; Synthea local 6, 3, 17; TCGA local 0, 3, 12. Without docs the agent stays near
+   the baseline.
+10. **The loop helps strong models but costs small ones.** With Gemini, the loop alone fixed 4 of 12 errors without
+   hurting plain-SQL questions (32 to 33 of 35), and docs fixed 7 more. With an 8B
    local model, long tool loops made it give up on easy questions (TCGA plain-SQL accuracy fell from 27 to 19 of 35).
    Next step: route simple questions to one-shot and clinical ones to the agent.
 11. **Survival is the hardest clinical concept.** With docs, the local agent got the 2-year Kaplan-Meier probability
