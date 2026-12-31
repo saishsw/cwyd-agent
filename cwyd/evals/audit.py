@@ -5,7 +5,7 @@ from pathlib import Path
 import duckdb
 
 DB_PATH = Path("data") / "cwyd.duckdb"
-DOC = Path("docs") / "definitions.md"
+DOC = Path("knowledge") / "synthea.md"   # this audit's checks are written for the Synthea definitions
 
 results = []
 

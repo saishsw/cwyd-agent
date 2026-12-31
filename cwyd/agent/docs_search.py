@@ -3,9 +3,9 @@
 import re
 from pathlib import Path
 import numpy as np
-from llm import embed
+from cwyd.llm import embed
 
-DOCS = [Path("docs") / "definitions.md"]
+from cwyd.config import DOCS
 STOP = {"how", "many", "what", "which", "are", "the", "is", "of", "a", "an", "with", "have",
         "has", "there", "in", "do", "does", "patients", "patient", "and", "or", "to", "for"}
 RRF_K = 60 

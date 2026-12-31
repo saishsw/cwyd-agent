@@ -4,7 +4,7 @@ import csv
 import json
 from pathlib import Path
 
-from load_tcga import ENTITIES, flatten_entity
+from cwyd.ingest.tcga import ENTITIES, flatten_entity
 
 OUT = Path("data") / "tcga" / "preview"                      # inside data/, so git ignores it
 OUT.mkdir(parents=True, exist_ok=True)

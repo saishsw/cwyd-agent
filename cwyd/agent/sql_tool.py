@@ -3,7 +3,7 @@ from pathlib import Path
 
 import duckdb
 
-DB_PATH = Path("data") / "cwyd.duckdb"
+from cwyd.config import DB_PATH
 MAX_ROWS = 100
 TIMEOUT_S = 10
 

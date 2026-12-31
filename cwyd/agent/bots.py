@@ -2,9 +2,9 @@ import re
 
 import duckdb
 
-from llm import MODEL_TAG, generate
-from load_data import DB_PATH, TABLES      
-from sql_tool import run_sql               
+from cwyd.llm import MODEL_TAG, generate
+from cwyd.config import DB_PATH, DESCRIPTION, DOC_HINT, DOC_TOPICS, TABLES, TRACES_DB
+from cwyd.agent.sql_tool import run_sql               
 
 
 def schema_text() -> str:
@@ -47,7 +47,7 @@ import json
 
 from google.genai import types
 
-from docs_search import search_docs
+from cwyd.agent.docs_search import search_docs
 
 
 def _json_safe(obj):
@@ -104,8 +104,7 @@ DECLARATIONS = [
     ),
     types.FunctionDeclaration(
         name="search_docs",
-        description="Search the clinical definitions: which codes mean a condition (e.g. diabetes), "
-                    "how to compute age, how BMI and smoking are stored. Call this for EVERY medical "
+        description=f"Search the clinical definitions: {DOC_HINT}. Call this for EVERY medical "
                     "term in the question before writing SQL.",
         parameters_json_schema={"type": "object",
                                 "properties": {"query": {"type": "string"}},
@@ -138,11 +137,10 @@ TOOLS = [types.Tool(function_declarations=DECLARATIONS)]
 from datetime import datetime
 from pathlib import Path
 
-TRACES_DB = Path("data") / "traces.duckdb"   # step-by-step flight recorder (audit log) of everything the agent did while trying to answer a single question.
 MAX_STEPS = 8
-DOCS_STEP = "2. search_docs for EVERY medical term (conditions, age, BMI, smoking) and follow the definitions exactly.\n"
+DOCS_STEP = f"2. search_docs for EVERY medical term ({DOC_TOPICS}) and follow the definitions exactly.\n"
 
-AGENT_SYSTEM = f"""You answer medical researchers' questions about a synthetic patient database (DuckDB).
+AGENT_SYSTEM = f"""You answer medical researchers' questions about {DESCRIPTION} (DuckDB).
 Use the tools step by step:
 1. list_tables / describe_table to learn the real column names. Never guess a column.
 {DOCS_STEP}3. run_sql to test your query. If it returns an error, read it and fix the query.

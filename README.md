@@ -52,44 +52,62 @@ Model: 'gemini-3.8-flash'
 7. **The agent exposed a conflict in my own docs.** `definitions.md` said both "age as of current_date" and
    "the snapshot ends 2021-11-19." The agent chose the snapshot date and stated it as an assumption (18 vs. 22).
    I clarified the docs before the final runs.
-8. **The docs audit passes 16/16** (`python audit.py`). Every code, column, description and numeric claim in
+8. **The docs audit passes 16/16** (`python -m cwyd.evals.audit`). Every code, column, description and numeric claim in
    `definitions.md` matches the data, and the diabetes definition misses no patients.
 
 ## How it works
 
+```
 question -> agent loop (max 8 steps; every step logged to traces.duckdb)
               list_tables / describe_table -> real columns + 3 sample rows
-              search_docs                  -> definitions.md via hybrid keyword + embedding search
+              search_docs                  -> knowledge/*.md via hybrid keyword + embedding search
               run_sql                      -> parser-checked single SELECT, read-only, 100-row cap, 10 s timeout
               final_answer(answer, sql, assumptions, confident)   (sql='' means decline)
-llm.py    -> the only gateway to Gemini: pinned models, retries with backoff, tokens + latency
-evals.py  -> 20 questions -> run gold SQL and bot SQL, compare results -> results.duckdb -> LLM judge
-report.py -> every metric above, in SQL      
-audit.py -> docs checked against the data
+```
 
-| File | Purpose |
-|---|---|
-| `llm.py` | `generate()`, `embed()`, `_with_retry()`
-| `load_data.py` | Downloads Synthea and loads 5 tables into `data/cwyd.duckdb`
-| `sql_tool.py` | `run_sql()`: defense in depth; errors returned as messages the agent can act on |
-| `docs_search.py` | Keyword + Gemini embeddings merged by RRF
-| `bots.py` | `baseline()`, tool schemas, `agent(question, use_docs=True)` |
-| `evals.py` | Eval set, `results_match()`, `run_eval()`, Pydantic judge, `judge_saved()` |
-| `report.py` / `audit.py` | Final metrics / documentation audit |
-| `docs/definitions.md` | Clinical definitions |
+```
+cwyd-agent/
+├── cwyd/                      the Python package
+│   ├── config.py              which dataset (CWYD_DATASET=synthea|tcga): paths, tables, prompt wording
+│   ├── llm.py                 the only gateway to models: Gemini or local Ollama, retries, tokens, latency
+│   ├── ingest/                getting data in (extract -> transform -> load)
+│   │   ├── synthea.py         download Synthea, load 5 tables into data/cwyd.duckdb
+│   │   ├── explore_gdc.py     profile what the GDC has before loading (TCGA discovery)
+│   │   └── tcga.py            config-driven GDC flattening, cleaning, 8 tables, integrity checks
+│   ├── agent/                 answering questions
+│   │   ├── sql_tool.py        run_sql(): defense in depth; errors returned as messages
+│   │   ├── docs_search.py     keyword + embedding search merged by reciprocal rank fusion
+│   │   └── bots.py            baseline() and the tool-calling agent()
+│   └── evals/                 measuring
+│       ├── questions_synthea.py / questions_tcga.py   eval sets with verified gold SQL
+│       ├── harness.py         run_eval(), results_match(), LLM judge
+│       ├── run.py             command-line entry point
+│       ├── report.py          every metric, computed in SQL
+│       └── audit.py           knowledge docs checked against the data
+├── knowledge/                 what the agent retrieves: synthea.md, tcga_hnsc.md
+├── scripts/                   one-off helpers (preview_tcga.py)
+└── data/                      downloads + databases (gitignored)
+```
 
 ## Run it
+
+Run everything from the repo root (`python -m` runs a module inside the package).
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env                 # add GEMINI_API_KEY
-python load_data.py                  # download Synthea -> data/cwyd.duckdb
-python evals.py                      # baseline
-python -c "from evals import run_eval; from bots import agent; run_eval(agent, 'agent')"
-python -c "from evals import run_eval; from bots import agent; run_eval(lambda q: agent(q, use_docs=False), 'agent_no_docs')"
-python report.py
-python audit.py
+cp .env.example .env                                     # add GEMINI_API_KEY
+
+python -m cwyd.ingest.synthea                            # Synthea -> data/cwyd.duckdb
+python -m cwyd.ingest.tcga                               # TCGA-HNSC -> data/tcga/tcga.duckdb (+ integrity checks)
+
+python -m cwyd.evals.run baseline agent agent_no_docs    # Synthea evals (add --repeat 3 for variance)
+python -m cwyd.evals.report
+python -m cwyd.evals.audit
+
+export CWYD_DATASET=tcga                                 # same commands, TCGA data
+python -m cwyd.evals.run baseline agent
+python -m cwyd.evals.report
 ```
 
 ## Running with a local model
@@ -102,9 +120,8 @@ ollama pull qwen3:8b && ollama pull nomic-embed-text
 export CWYD_BOT_MODEL=qwen3:8b              # bot (baseline + agent)
 export CWYD_EMBED_MODEL=nomic-embed-text    # docs-search embeddings
 export CWYD_JUDGE_MODEL=none                # skip the LLM judge (or a local model from a different family)
-python evals.py                             # results saved as "baseline@qwen3:8b", "agent@qwen3:8b"
-python -c "from evals import run_eval; from bots import agent; run_eval(agent, 'agent')"
-python report.py
+python -m cwyd.evals.run baseline agent agent_no_docs --repeat 3   # saved as "baseline@qwen3:8b", ...
+python -m cwyd.evals.report
 ```
 
 Execution accuracy, declines (empty SQL), SQL errors, self-correction, tokens and latency are all computed without

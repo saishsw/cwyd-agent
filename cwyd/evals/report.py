@@ -1,8 +1,7 @@
 from pathlib import Path
 import duckdb
 
-RESULTS_DB = Path("data") / "results.duckdb"
-TRACES_DB = Path("data") / "traces.duckdb"
+from cwyd.config import RESULTS_DB, TRACES_DB
 
 EXCLUDED_RUNS = {
     "20261218-150342": "agent on older code (keyword-only search, no final-step nudge)", #cwyd_v1 mimic run
@@ -26,8 +25,14 @@ con.execute("""
     SELECT * FROM results WHERE run_id IN (SELECT run_id FROM runs) AND status != 'llm_error'""") # make sure API errors don't drag down the bot's accuracy
 
 
-def show(title: str, sql: str) -> None:
+TABLES_PRESENT = {r[0] for r in con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
+
+
+def show(title: str, sql: str, needs: str | None = None) -> None:
     print(f"\n## {title}")
+    if needs and needs not in TABLES_PRESENT:              # e.g. no judgments yet (judge disabled with CWYD_JUDGE_MODEL=none)
+        print(f"(no {needs} table yet: skipped)")
+        return
     print(con.sql(sql))
 
 
@@ -56,11 +61,11 @@ show("3. LLM judge (judged runs only)", """
            COUNT(*) FILTER (WHERE category = 'unanswerable' AND judge_declined) AS judge_declines,
            COUNT(*) FILTER (WHERE judge_declined = sql_empty)                   AS agrees_with_sql_check,
            COUNT(*)                                                             AS judged
-    FROM judgments WHERE run_id IN (SELECT run_id FROM runs) GROUP BY bot ORDER BY bot""")
+    FROM judgments WHERE run_id IN (SELECT run_id FROM runs) GROUP BY bot ORDER BY bot""", needs="judgments")
 
 show("4. Judge vs. SQL-check disagreements, all judged runs incl. excluded (read these by hand)", """
     SELECT bot, run_id, id, judge_declined, sql_empty, left(reasoning, 90) AS reasoning
-    FROM judgments WHERE judge_declined != sql_empty ORDER BY bot, run_id, id""")
+    FROM judgments WHERE judge_declined != sql_empty ORDER BY bot, run_id, id""", needs="judgments")
 
 # One agent question = all trace rows sharing (bot, question, ts): save_trace stamps them with one timestamp.
 show("5. Agent self-correction (all logged agent questions, from traces)", """
